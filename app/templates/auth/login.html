@@ -1,0 +1,21 @@
+{% extends "layouts/auth.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Log in{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-1">Welcome back!</h1>
+<p class="text-muted mb-4">Log in to your account</p>
+<form method="post" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="row g-3">
+    {{ ui.render_field(form.email, "col-12") }}
+    {{ ui.render_field(form.password, "col-12") }}
+  </div>
+  <div class="form-check my-3">
+    {{ form.remember(class="form-check-input") }} {{ form.remember.label(class="form-check-label") }}
+    <div class="form-text">Keeps you signed in with a secure, HTTP-only cookie for 14 days.</div>
+  </div>
+  <button type="submit" class="btn btn-primary w-100 py-2">Log in</button>
+</form>
+<p class="text-center small mt-4 mb-0">Don't have an account? <a href="{{ url_for('auth.register') }}">Register</a></p>
+{% endblock %}

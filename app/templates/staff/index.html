@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Staff{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Staff & Duties", "Team members, wages and event assignments.", crumbs=[("Staff", None)]) %}
+  <a href="{{ url_for('staff.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Staff</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" class="form-control search-input" placeholder="Search name or designation…">
+    {{ ui.select_filter("status", statuses, status, "All Status") }}
+    <button class="btn btn-light"><i class="bi bi-search"></i></button>
+  </form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Name</th><th>Designation</th><th>Phone</th><th class="text-end">Daily wage</th><th>Events</th><th>Open tasks</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for member in pagination.items %}
+        <tr>
+          <td><a class="record-link" href="{{ url_for('staff.detail', id=member.id) }}">{{ member.name }}</a>{% if member.user %}<i class="bi bi-person-check ms-1 text-primary" title="Has a login"></i>{% endif %}</td>
+          <td>{{ member.designation }}</td><td class="text-nowrap">{{ member.phone }}</td><td class="text-end amount">{{ member.daily_wage|money }}</td>
+          <td>{{ member.assignments|length }}</td><td>{{ member.tasks|rejectattr('status', 'equalto', 'Done')|list|length }}</td>
+          <td>{{ ui.badge(member.status) }}</td>
+          <td>{{ ui.row_actions(url_for('staff.detail', id=member.id), url_for('staff.edit', id=member.id), url_for('staff.delete', id=member.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(8) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "staff") }}
+</div>
+{% endblock %}

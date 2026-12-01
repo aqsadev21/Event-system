@@ -1,0 +1,56 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Inquiry #{{ inquiry.id }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Inquiry #" ~ inquiry.id, inquiry.customer.name ~ " · " ~ inquiry.event_type.name, crumbs=[("Inquiries", url_for('inquiries.index')), ("#" ~ inquiry.id, None)]) %}
+  {% if inquiry.status not in ("Converted", "Lost") %}
+    {{ ui.post_button(url_for('inquiries.convert_to_quotation', id=inquiry.id), "Create Quotation", "file-earmark-plus") }}
+  {% endif %}
+  <a href="{{ url_for('inquiries.edit', id=inquiry.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('inquiries.delete', id=inquiry.id)) }}
+{% endcall %}
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-soft mb-3">
+      <div class="card-header"><h2>Requirement</h2>{{ ui.badge(inquiry.status) }}</div>
+      <div class="card-body">
+        {{ ui.details([("Customer", inquiry.customer.name), ("Event type", inquiry.event_type.name),
+                       ("Preferred date", inquiry.event_date|date), ("Guests", inquiry.guest_count),
+                       ("Budget", inquiry.budget|money), ("Source", inquiry.source), ("Received", inquiry.created_at|date),
+                       ("Notes", inquiry.notes)]) }}
+      </div>
+    </div>
+    <div class="card-soft">
+      <div class="card-header"><h2>Quotations</h2></div>
+      <ul class="list-clean">
+        {% for quotation in inquiry.quotations %}
+          <li><a href="{{ url_for('quotations.detail', id=quotation.id) }}">{{ quotation.reference }}</a>
+              <span class="amount">{{ quotation.total|money }}</span>{{ ui.badge(quotation.status) }}</li>
+        {% else %}<li class="text-muted small">No quotation yet — use “Create Quotation”.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-soft">
+      <div class="card-header"><h2>Follow-ups ({{ inquiry.follow_ups|length }})</h2></div>
+      <ul class="list-clean">
+        {% for follow_up in inquiry.follow_ups %}
+          <li>
+            <div><strong>{{ follow_up.follow_up_date|date }} · {{ follow_up.method }}</strong>
+              <small class="d-block">{{ follow_up.outcome }}</small>
+              <small class="text-muted">{% if follow_up.user %}by {{ follow_up.user.name }}{% endif %}
+                {% if follow_up.next_action_date %} · next action {{ follow_up.next_action_date|date }}{% endif %}</small></div>
+            {{ ui.row_actions(edit_url=url_for('inquiries.edit_follow_up', id=inquiry.id, follow_up_id=follow_up.id), delete_url=url_for('inquiries.delete_follow_up', id=inquiry.id, follow_up_id=follow_up.id)) }}
+          </li>
+        {% else %}<li class="text-muted small">No follow-ups logged.</li>{% endfor %}
+      </ul>
+      <div class="inline-form">
+        <h3 class="card-title-sm mb-2">Log follow-up</h3>
+        {{ ui.render_form(follow_up_form, action=url_for('inquiries.add_follow_up', id=inquiry.id), submit_label="Add", compact=True) }}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

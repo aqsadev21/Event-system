@@ -1,0 +1,144 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Dashboard", "Welcome back, " ~ current_user.name.split()[0] ~ "! Here's what's happening with your business.") %}
+  <a href="{{ url_for('reports.index') }}" class="btn btn-light"><i class="bi bi-bar-chart-line me-1"></i>Reports</a>
+{% endcall %}
+
+{# ---- statistic cards (all values come from database queries) ---- #}
+{% set cards = [
+  ("Total Events", stats.events, stats.upcoming ~ " upcoming", "calendar-event", "purple", url_for('events.index')),
+  ("Total Customers", stats.customers, "registered customers", "people", "green", url_for('customers.index')),
+  ("Revenue Received", stats.revenue|money, outstanding|money ~ " outstanding", "cash-stack", "orange", url_for('billing.index')),
+  ("Pending Tasks", stats.pending_tasks, "not yet done", "list-check", "blue", url_for('tasks.index', status='To Do')),
+] %}
+<div class="row g-3 mb-4">
+  {% for label, value, sub, icon, color, link in cards %}
+    <div class="col-sm-6 col-xl-3">
+      <a href="{{ link }}" class="text-reset text-decoration-none">
+        <div class="card-soft stat-card">
+          <div class="stat-icon {{ color }}"><i class="bi bi-{{ icon }}"></i></div>
+          <div class="min-w-0"><div class="stat-label">{{ label }}</div><div class="stat-value">{{ value }}</div><div class="stat-sub">{{ sub }}</div></div>
+        </div>
+      </a>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-xl-5">
+    <div class="card-soft h-100">
+      <div class="card-header"><h2>Revenue — last 7 days</h2><span class="small text-muted">payments received</span></div>
+      <div class="card-body"><canvas id="revenueChart" height="210" aria-label="Revenue chart" role="img"></canvas></div>
+    </div>
+  </div>
+  <div class="col-md-7 col-xl-4">
+    <div class="card-soft h-100">
+      <div class="card-header"><h2>Upcoming Events</h2><a href="{{ url_for('events.index', when='upcoming') }}" class="small">View all <i class="bi bi-arrow-right"></i></a></div>
+      <ul class="list-clean">
+        {% for event in upcoming_events %}
+          <li>
+            <div class="d-flex gap-3 align-items-center min-w-0">
+              <span class="event-thumb"><i class="bi bi-{{ {'Wedding': 'hearts', 'Birthday': 'cake2', 'Corporate': 'briefcase', 'Conference': 'mic', 'Mehndi': 'flower1'}.get(event.event_type.name, 'calendar-event') }}"></i></span>
+              <div class="min-w-0">
+                <a href="{{ url_for('events.detail', id=event.id) }}" class="fw-semibold text-reset text-decoration-none d-block text-truncate">{{ event.title }}</a>
+                <small class="text-muted"><i class="bi bi-calendar3 me-1"></i>{{ event.event_date|date }} · {{ event.start_time|time }} · {{ event.venue.name }}</small>
+              </div>
+            </div>
+            {{ ui.badge(event.status) }}
+          </li>
+        {% else %}
+          <li class="text-muted justify-content-center py-4">No upcoming events.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-5 col-xl-3">
+    <div class="card-soft h-100">
+      <div class="card-header"><h2>Event Types</h2></div>
+      <div class="card-body">
+        {% if events_by_type %}
+          <canvas id="typeChart" height="190" aria-label="Events by type" role="img"></canvas>
+          <ul class="list-unstyled small mt-3 mb-0">
+            {% for name, count in events_by_type %}<li class="d-flex justify-content-between"><span>{{ name }}</span><strong>{{ count }}</strong></li>{% endfor %}
+          </ul>
+        {% else %}<p class="text-muted">No bookings yet.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card-soft h-100">
+      <div class="card-header"><h2>Open Tasks</h2><a href="{{ url_for('tasks.create') }}" class="small"><i class="bi bi-plus"></i> New task</a></div>
+      <ul class="list-clean">
+        {% for task in open_tasks %}
+          <li>
+            <div class="min-w-0">
+              <a href="{{ url_for('tasks.detail', id=task.id) }}" class="fw-semibold text-reset text-decoration-none">{{ task.title }}</a>
+              <small class="d-block {{ 'text-danger' if task.due_date < today else 'text-muted' }}">
+                Due {{ task.due_date|date }}{% if task.due_date < today %} · overdue{% endif %}{% if task.assignee %} · {{ task.assignee.name }}{% endif %}
+              </small>
+            </div>
+            {{ ui.badge(task.priority) }}
+          </li>
+        {% else %}
+          <li class="text-muted justify-content-center py-4">All tasks are done 🎉</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-6 col-lg-4">
+    <div class="card-soft h-100">
+      <div class="card-header"><h2>Low Stock</h2><a href="{{ url_for('inventory.index', stock='low') }}" class="small">View all</a></div>
+      <ul class="list-clean">
+        {% for item in low_stock %}
+          <li><a href="{{ url_for('inventory.detail', id=item.id) }}" class="text-reset text-decoration-none">{{ item.name }}</a>
+              <span class="small text-danger fw-semibold">{{ item.quantity_on_hand }} / reorder {{ item.reorder_level }}</span></li>
+        {% else %}
+          <li class="text-muted justify-content-center py-4">Stock levels are healthy.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-6 col-lg-3">
+    <div class="card-soft h-100">
+      <div class="card-header"><h2>Recently Viewed</h2></div>
+      <ul class="list-clean">
+        {# recent is read from the Flask session — it is remembered per user while logged in #}
+        {% for event in recent %}
+          <li><a href="{{ url_for('events.detail', id=event.id) }}" class="text-reset text-decoration-none text-truncate">{{ event.reference }} · {{ event.title }}</a></li>
+        {% else %}
+          <li class="text-muted small">Events you open will appear here.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const revenue = {{ revenue_series|tojson }};
+  new Chart(document.getElementById("revenueChart"), {
+    type: "line",
+    data: { labels: revenue.map(r => r.label), datasets: [{ data: revenue.map(r => r.value), borderColor: "#6d4aff",
+      backgroundColor: "rgba(109,74,255,.12)", fill: true, tension: .35, pointRadius: 4, pointBackgroundColor: "#6d4aff" }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: v => (v / 1000) + "k" } },
+      x: { grid: { display: false } } } }
+  });
+  {% if events_by_type %}
+  const types = {{ events_by_type|map('list')|list|tojson }};
+  new Chart(document.getElementById("typeChart"), {
+    type: "doughnut",
+    data: { labels: types.map(t => t[0]), datasets: [{ data: types.map(t => t[1]),
+      backgroundColor: ["#6d4aff", "#1f9d55", "#2d6cdf", "#e57a12", "#d63384", "#20c997"] }] },
+    options: { cutout: "68%", plugins: { legend: { display: false } } }
+  });
+  {% endif %}
+</script>
+{% endblock %}

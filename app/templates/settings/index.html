@@ -1,0 +1,42 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+{{ ui.page_header("Settings", "Master data, user roles & permissions, and the audit log.", crumbs=[("Settings", None)]) }}
+<div class="row g-3 mb-4">
+  {% for kind, cfg in master.items() %}
+    <div class="col-md-4">
+      <a href="{{ url_for('settings.master_index', kind=kind) }}" class="text-reset text-decoration-none">
+        <div class="card-soft stat-card"><div class="stat-icon purple"><i class="bi bi-database"></i></div>
+          <div><div class="stat-label">{{ cfg.title }}</div><div class="stat-value">{{ counts[kind] }}</div></div></div>
+      </a>
+    </div>
+  {% endfor %}
+</div>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card-soft table-card">
+      <div class="card-header"><h2>User Roles & Permissions</h2><a href="{{ url_for('settings.role_create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add Role</a></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Role</th><th>Description</th><th>Permissions</th><th>Users</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+          {% for role in roles %}
+            <tr><td class="fw-semibold">{{ role.name }}</td><td>{{ role.description or "—" }}</td>
+                <td class="small">{% for p in role.permissions %}<span class="badge text-bg-light border me-1">{{ p.code }}</span>{% else %}—{% endfor %}</td>
+                <td>{{ role.users|length }}</td>
+                <td>{{ ui.row_actions(edit_url=url_for('settings.role_edit', id=role.id), delete_url=url_for('settings.role_delete', id=role.id)) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="list-group shadow-sm">
+      <a href="{{ url_for('settings.users') }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3">
+        <span><i class="bi bi-people me-2"></i>Users & access</span><span class="badge text-bg-primary rounded-pill">{{ user_count }}</span></a>
+      <a href="{{ url_for('settings.activity') }}" class="list-group-item list-group-item-action py-3"><i class="bi bi-clock-history me-2"></i>Activity log</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Purchase Orders{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Purchasing", "Request → approval → purchase order → goods receipt → supplier bill.", crumbs=[("Purchasing", None)]) %}
+  <a href="{{ url_for('purchasing.order_create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Purchase Order</a>
+{% endcall %}
+{% include "purchasing/_tabs.html" %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">{{ ui.select_filter("status", statuses, status, "All Status") }}</form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>PO</th><th>Vendor</th><th>Ordered</th><th>Expected</th><th>Lines</th><th class="text-end">Total</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for po in pagination.items %}
+        <tr>
+          <td><a class="record-link" href="{{ url_for('purchasing.order_detail', id=po.id) }}">{{ po.reference }}</a></td>
+          <td>{{ po.vendor.name }}</td><td>{{ po.order_date|date }}</td><td>{{ po.expected_date|date }}</td><td>{{ po.items|length }}</td>
+          <td class="text-end amount">{{ po.total|money }}</td><td>{{ ui.badge(po.status) }}</td>
+          <td>{{ ui.row_actions(url_for('purchasing.order_detail', id=po.id), url_for('purchasing.order_edit', id=po.id), url_for('purchasing.order_delete', id=po.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(8) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "purchase orders") }}
+</div>
+{% endblock %}

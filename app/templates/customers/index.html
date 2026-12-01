@@ -1,0 +1,42 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Customers{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Customers Management", "Manage your customers and their details.", crumbs=[("Customers", None)]) %}
+  <a href="{{ url_for('customers.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Customer</a>
+{% endcall %}
+
+<div class="card-soft table-card">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" class="form-control search-input" placeholder="Search name, email or phone…">
+    {{ ui.select_filter("status", statuses, status, "All Status") }}
+    {{ ui.select_filter("city", cities, city, "All Cities") }}
+    <button class="btn btn-light"><i class="bi bi-search"></i></button>
+    {% if q or status or city %}<a href="{{ url_for('customers.index') }}" class="btn btn-link">Clear</a>{% endif %}
+  </form>
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Phone</th><th>City</th><th>Bookings</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+        {% for customer in pagination.items %}
+          <tr>
+            <td class="text-muted">{{ pagination.first + loop.index0 }}</td>
+            <td><a class="record-link" href="{{ url_for('customers.detail', id=customer.id) }}">{{ customer.name }}</a></td>
+            <td>{{ customer.email }}</td>
+            <td class="text-nowrap">{{ customer.phone }}</td>
+            <td>{{ customer.city }}</td>
+            <td>{{ customer.bookings|length }}</td>
+            <td>{{ ui.badge(customer.status) }}</td>
+            <td>{{ ui.row_actions(url_for('customers.detail', id=customer.id), url_for('customers.edit', id=customer.id),
+                                  url_for('customers.delete', id=customer.id)) }}</td>
+          </tr>
+        {% else %}
+          {{ ui.empty_row(8, "No customers match your search.") }}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ ui.pagination_bar(pagination, "customers") }}
+</div>
+{% endblock %}

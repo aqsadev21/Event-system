@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{# Layout for every logged-in page: sidebar + top bar. Pages fill {% block content %}. #}
+
+{% block body %}
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="{{ url_for('dashboard.index') }}">
+      <span class="brand-mark"><i class="bi bi-calendar2-star"></i></span>
+      <span><strong>EventPro</strong><small>Event Management System</small></span>
+    </a>
+    <nav class="sidebar-nav">
+      {% for section, links in NAVIGATION %}
+        {% if section != "Admin" or current_user.has_permission("manage_settings") %}
+          <div class="nav-section">{{ section }}</div>
+          {% for endpoint, label, icon in links %}
+            {% set blueprint = endpoint.split('.')[0] %}
+            {% set active = request.endpoint == endpoint or (request.blueprint == blueprint and endpoint.endswith('.index')
+                              and request.endpoint not in ('events.calendar', 'billing.closings', 'billing.closing_create')) %}
+            <a href="{{ url_for(endpoint) }}" class="nav-link-item {{ 'active' if active }}">
+              <i class="bi bi-{{ icon }}"></i><span>{{ label }}</span>
+            </a>
+          {% endfor %}
+        {% endif %}
+      {% endfor %}
+    </nav>
+    <div class="sidebar-user">
+      <span class="avatar">{{ current_user.initials }}</span>
+      <div class="flex-grow-1 text-truncate">
+        <strong class="d-block text-truncate">{{ current_user.name }}</strong>
+        <small>{{ current_user.role_names }}</small>
+      </div>
+    </div>
+  </aside>
+  <div class="sidebar-scrim" data-sidebar-close></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-icon d-lg-none" type="button" data-sidebar-toggle aria-label="Open menu"><i class="bi bi-list"></i></button>
+      <form class="topbar-search" action="{{ url_for('events.index') }}" method="get" role="search">
+        <i class="bi bi-search"></i>
+        <input type="search" name="q" placeholder="Search events or customers…" value="{{ request.args.get('q', '') if request.endpoint == 'events.index' }}" aria-label="Search events">
+      </form>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <a href="{{ url_for('events.create') }}" class="btn btn-primary btn-sm d-none d-md-inline-flex"><i class="bi bi-plus-lg me-1"></i>New Booking</a>
+        <div class="dropdown">
+          <button class="btn btn-user dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="avatar sm">{{ current_user.initials }}</span>
+            <span class="d-none d-sm-inline">{{ current_user.name.split()[0] }}</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+            <li class="px-3 py-2 small text-muted">
+              Signed in as <strong>{{ current_user.email }}</strong><br>
+              {% if session.get('login_at') %}Session started {{ session['login_at'] }}{% endif %}
+            </li>
+            <li><hr class="dropdown-divider"></li>
+            {% if current_user.has_permission("manage_settings") %}
+              <li><a class="dropdown-item" href="{{ url_for('settings.index') }}"><i class="bi bi-gear me-2"></i>Settings</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('settings.activity') }}"><i class="bi bi-clock-history me-2"></i>Activity log</a></li>
+            {% endif %}
+            <li>
+              <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Log out</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

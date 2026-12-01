@@ -1,0 +1,27 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ cfg.title }}{% endblock %}
+
+{# One generic template for all simple lookup tables; columns come from the MASTER_DATA config. #}
+{% block content %}
+{% call ui.page_header(cfg.title, crumbs=[("Settings", url_for('settings.index')), (cfg.title, None)]) %}
+  <a href="{{ url_for('settings.master_create', kind=kind) }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <div class="table-responsive"><table class="table">
+    <thead><tr>{% for _, label in cfg.columns %}<th>{{ label }}</th>{% endfor %}<th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for record in pagination.items %}
+        <tr>
+          {% for attr, _ in cfg.columns %}
+            {% set value = record[attr] %}
+            <td>{% if value is sameas true %}{{ ui.badge("Active") }}{% elif value is sameas false %}{{ ui.badge("Inactive") }}{% else %}{{ value or "—" }}{% endif %}</td>
+          {% endfor %}
+          <td>{{ ui.row_actions(edit_url=url_for('settings.master_edit', kind=kind, id=record.id), delete_url=url_for('settings.master_delete', kind=kind, id=record.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(cfg.columns|length + 1) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination) }}
+</div>
+{% endblock %}

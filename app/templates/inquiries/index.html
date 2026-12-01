@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Inquiries{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Inquiries", "Leads and customer requirements — inquiry → follow-up → quotation → booking.", crumbs=[("Inquiries", None)]) %}
+  <a href="{{ url_for('inquiries.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>New Inquiry</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" class="form-control search-input" placeholder="Search customer…">
+    {{ ui.select_filter("status", statuses, status, "All Status") }}
+    <button class="btn btn-light"><i class="bi bi-search"></i></button>
+  </form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>#</th><th>Customer</th><th>Event</th><th>Preferred date</th><th>Guests</th><th>Budget</th><th>Source</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for inquiry in pagination.items %}
+        <tr>
+          <td><a class="record-link" href="{{ url_for('inquiries.detail', id=inquiry.id) }}">#{{ inquiry.id }}</a></td>
+          <td>{{ inquiry.customer.name }}</td><td>{{ inquiry.event_type.name }}</td><td>{{ inquiry.event_date|date }}</td>
+          <td>{{ inquiry.guest_count }}</td><td class="amount">{{ inquiry.budget|money }}</td><td>{{ inquiry.source }}</td>
+          <td>{{ ui.badge(inquiry.status) }}</td>
+          <td>{{ ui.row_actions(url_for('inquiries.detail', id=inquiry.id), url_for('inquiries.edit', id=inquiry.id), url_for('inquiries.delete', id=inquiry.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(9) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "inquiries") }}
+</div>
+{% endblock %}

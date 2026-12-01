@@ -1,0 +1,34 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Invoices{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Invoices & Payments", "Invoices, receipts and remaining balances.", crumbs=[("Billing", None)]) %}
+  <a href="{{ url_for('billing.closings') }}" class="btn btn-light"><i class="bi bi-cash-coin me-1"></i>Cash Closing</a>
+  <a href="{{ url_for('billing.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Generate Invoice</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" class="form-control search-input" placeholder="Search invoice number or customer…">
+    {{ ui.select_filter("status", statuses, status, "All Status") }}
+    <button class="btn btn-light"><i class="bi bi-search"></i></button>
+  </form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Invoice</th><th>Customer</th><th>Event</th><th>Issued</th><th>Due</th><th class="text-end">Total</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for invoice in pagination.items %}
+        <tr>
+          <td><a class="record-link" href="{{ url_for('billing.detail', id=invoice.id) }}">{{ invoice.number }}</a></td>
+          <td>{{ invoice.customer.name }}</td><td>{{ invoice.booking.reference if invoice.booking else "—" }}</td>
+          <td>{{ invoice.issue_date|date }}</td>
+          <td class="{{ 'text-danger' if invoice.due_date < today and invoice.balance > 0 }}">{{ invoice.due_date|date }}</td>
+          <td class="text-end amount">{{ invoice.total|money }}</td><td class="text-end amount">{{ invoice.amount_paid|money }}</td>
+          <td class="text-end amount fw-semibold">{{ invoice.balance|money }}</td><td>{{ ui.badge(invoice.status) }}</td>
+          <td>{{ ui.row_actions(url_for('billing.detail', id=invoice.id), url_for('billing.edit', id=invoice.id), url_for('billing.delete', id=invoice.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(10) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "invoices") }}
+</div>
+{% endblock %}

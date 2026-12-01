@@ -1,0 +1,170 @@
+{# Reusable UI pieces. Import with: {% import "_macros.html" as ui with context %} #}
+
+{# ---------- page heading with breadcrumb and an optional action area (via {% call %}) ---------- #}
+{% macro page_header(title, subtitle=None, crumbs=None) -%}
+<div class="page-header">
+  <div>
+    {% if crumbs %}
+      <nav aria-label="breadcrumb"><ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('dashboard.index') }}"><i class="bi bi-house"></i></a></li>
+        {% for label, url in crumbs %}
+          {% if url %}<li class="breadcrumb-item"><a href="{{ url }}">{{ label }}</a></li>
+          {% else %}<li class="breadcrumb-item active">{{ label }}</li>{% endif %}
+        {% endfor %}
+      </ol></nav>
+    {% endif %}
+    <h1>{{ title }}</h1>
+    {% if subtitle %}<p class="text-muted mb-0">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="page-actions">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{# ---------- one WTForms field rendered with Bootstrap classes and server-side errors ---------- #}
+{% macro render_field(field, col="col-md-6") -%}
+  {% set invalid = " is-invalid" if field.errors else "" %}
+  {% if field.type == "BooleanField" %}
+    <div class="{{ col }} d-flex align-items-end">
+      <div class="form-check form-switch mb-2">
+        {{ field(class="form-check-input" ~ invalid, role="switch") }}
+        {{ field.label(class="form-check-label") }}
+        {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+    </div>
+  {% elif field.type == "MultiCheckboxField" %}
+    <div class="col-12">
+      <label class="form-label d-block">{{ field.label.text }}</label>
+      <div class="check-grid">
+        {% for option in field %}
+          <div class="form-check">{{ option(class="form-check-input") }} {{ option.label(class="form-check-label") }}</div>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <div class="{{ 'col-12' if field.type == 'TextAreaField' else col }}">
+      {{ field.label(class="form-label") }}{% if field.flags.required %}<span class="text-danger ms-1">*</span>{% endif %}
+      {% if field.type == "SelectField" %}
+        {{ field(class="form-select" ~ invalid) }}
+      {% elif field.type == "TextAreaField" %}
+        {{ field(class="form-control" ~ invalid, rows=3) }}
+      {% else %}
+        {{ field(class="form-control" ~ invalid) }}
+      {% endif %}
+      {% for error in field.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+    </div>
+  {% endif %}
+{%- endmacro %}
+
+{# ---------- a whole form: loops over every visible field ---------- #}
+{% macro render_form(form, action=None, submit_label="Save", col="col-md-6", cancel_url=None, compact=False) -%}
+<form method="post" {% if action %}action="{{ action }}"{% endif %} novalidate class="{{ 'compact-form' if compact }}">
+  {{ form.hidden_tag() }}
+  <div class="row g-3">
+    {% for field in form if field.type not in ("CSRFTokenField", "SubmitField", "HiddenField") %}
+      {{ render_field(field, col) }}
+    {% endfor %}
+  </div>
+  <div class="d-flex gap-2 {{ 'mt-3' if compact else 'mt-4' }}">
+    <button type="submit" class="btn btn-primary {{ 'btn-sm' if compact }}"><i class="bi bi-check2 me-1"></i>{{ submit_label }}</button>
+    {% if cancel_url %}<a href="{{ cancel_url }}" class="btn btn-light {{ 'btn-sm' if compact }}">Cancel</a>{% endif %}
+  </div>
+</form>
+{%- endmacro %}
+
+{# ---------- status pill; colour chosen by the status_color filter ---------- #}
+{% macro badge(status) -%}
+<span class="status-pill text-bg-{{ status|status_color }}">{{ status }}</span>
+{%- endmacro %}
+
+{# ---------- POST-only delete button with CSRF token and confirmation ---------- #}
+{% macro delete_button(url, label="Delete", confirm="Delete this record? This cannot be undone.", icon_only=False) -%}
+<form method="post" action="{{ url }}" class="d-inline" onsubmit="return confirm('{{ confirm }}');">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if icon_only %}
+    <button type="submit" class="btn btn-action text-danger" title="{{ label }}" aria-label="{{ label }}"><i class="bi bi-trash3"></i></button>
+  {% else %}
+    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash3 me-1"></i>{{ label }}</button>
+  {% endif %}
+</form>
+{%- endmacro %}
+
+{# ---------- a small POST button for workflow actions (status changes etc.) ---------- #}
+{% macro post_button(url, label, icon="arrow-right", style="primary", confirm=None) -%}
+<form method="post" action="{{ url }}" class="d-inline" {% if confirm %}onsubmit="return confirm('{{ confirm }}');"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="btn btn-{{ style }}"><i class="bi bi-{{ icon }} me-1"></i>{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{# ---------- view / edit / delete icons used in table rows ---------- #}
+{% macro row_actions(view_url=None, edit_url=None, delete_url=None) -%}
+<div class="row-actions">
+  {% if view_url %}<a href="{{ view_url }}" class="btn btn-action text-primary" title="View" aria-label="View"><i class="bi bi-eye"></i></a>{% endif %}
+  {% if edit_url %}<a href="{{ edit_url }}" class="btn btn-action text-info" title="Edit" aria-label="Edit"><i class="bi bi-pencil-square"></i></a>{% endif %}
+  {% if delete_url %}{{ delete_button(delete_url, icon_only=True) }}{% endif %}
+</div>
+{%- endmacro %}
+
+{# ---------- GET filter dropdown that keeps the other query parameters ---------- #}
+{% macro select_filter(name, options, current, all_label="All") -%}
+<select name="{{ name }}" class="form-select" onchange="this.form.submit()" aria-label="{{ all_label }}">
+  <option value="">{{ all_label }}</option>
+  {% for option in options %}
+    {% set value, label = (option if option is not string else (option, option)) %}
+    <option value="{{ value }}" {{ 'selected' if value|string == current|string }}>{{ label }}</option>
+  {% endfor %}
+</select>
+{%- endmacro %}
+
+{# ---------- label/value list for detail pages ---------- #}
+{% macro details(pairs) -%}
+<dl class="detail-grid">
+  {% for label, value in pairs %}
+    <div><dt>{{ label }}</dt><dd>{{ value if value not in (None, "") else "—" }}</dd></div>
+  {% endfor %}
+</dl>
+{%- endmacro %}
+
+{# ---------- empty table row ---------- #}
+{% macro empty_row(colspan, message="No records found.") -%}
+<tr><td colspan="{{ colspan }}" class="text-center text-muted py-5"><i class="bi bi-inbox fs-3 d-block mb-2"></i>{{ message }}</td></tr>
+{%- endmacro %}
+
+{# ---------- pagination + rows-per-page preference (stored in a cookie) ---------- #}
+{% macro pagination_bar(pagination, noun="records") -%}
+<div class="table-footer">
+  <span class="text-muted small">
+    {% if pagination.total %}Showing {{ pagination.first }}–{{ pagination.last }} of {{ pagination.total }} {{ noun }}
+    {% else %}No {{ noun }}{% endif %}
+  </span>
+  <form method="post" action="{{ url_for('dashboard.set_per_page') }}" class="d-flex align-items-center gap-2 ms-auto">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="small text-muted text-nowrap" for="per-page">Rows</label>
+    <select id="per-page" name="per_page" class="form-select form-select-sm" onchange="this.form.submit()">
+      {% for n in PER_PAGE_OPTIONS %}<option value="{{ n }}" {{ 'selected' if n == per_page }}>{{ n }}</option>{% endfor %}
+    </select>
+  </form>
+  {% if pagination.pages > 1 %}
+    <nav aria-label="Pagination"><ul class="pagination pagination-sm mb-0">
+      {% set args = request.args.to_dict() %}
+      {% set _ = args.update(request.view_args or {}) %}
+      <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
+        {% set _ = args.update({'page': pagination.prev_num or 1}) %}
+        <a class="page-link" href="{{ url_for(request.endpoint, **args) }}" aria-label="Previous"><i class="bi bi-chevron-left"></i></a>
+      </li>
+      {% for page in pagination.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=2) %}
+        {% if page %}
+          {% set _ = args.update({'page': page}) %}
+          <li class="page-item {{ 'active' if page == pagination.page }}"><a class="page-link" href="{{ url_for(request.endpoint, **args) }}">{{ page }}</a></li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if not pagination.has_next }}">
+        {% set _ = args.update({'page': pagination.next_num or pagination.pages}) %}
+        <a class="page-link" href="{{ url_for(request.endpoint, **args) }}" aria-label="Next"><i class="bi bi-chevron-right"></i></a>
+      </li>
+    </ul></nav>
+  {% endif %}
+</div>
+{%- endmacro %}

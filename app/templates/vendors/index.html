@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Vendors{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Vendors & Suppliers", "Suppliers, the services they provide and what we owe them.", crumbs=[("Vendors", None)]) %}
+  <a href="{{ url_for('vendors.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Vendor</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" class="form-control search-input" placeholder="Search name or city…">
+    <button class="btn btn-light"><i class="bi bi-search"></i></button>
+  </form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Vendor</th><th>Contact</th><th>Phone</th><th>City</th><th>Services</th><th class="text-end">Payable</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for vendor in pagination.items %}
+        <tr>
+          <td><a class="record-link" href="{{ url_for('vendors.detail', id=vendor.id) }}">{{ vendor.name }}</a></td>
+          <td>{{ vendor.contact_person }}</td><td class="text-nowrap">{{ vendor.phone }}</td><td>{{ vendor.city }}</td>
+          <td class="small">{{ vendor.services|map(attribute='service.name')|join(', ') or '—' }}</td>
+          <td class="text-end amount {{ 'text-danger' if vendor.outstanding }}">{{ vendor.outstanding|money }}</td>
+          <td>{{ ui.badge("Active" if vendor.is_active else "Inactive") }}</td>
+          <td>{{ ui.row_actions(url_for('vendors.detail', id=vendor.id), url_for('vendors.edit', id=vendor.id), url_for('vendors.delete', id=vendor.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(8) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "vendors") }}
+</div>
+{% endblock %}

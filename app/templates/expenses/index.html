@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Expenses{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Expenses", "Record, approve and pay business expenses.", crumbs=[("Expenses", None)]) %}
+  <a href="{{ url_for('expenses.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Expense</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">
+    {{ ui.select_filter("category", categories, category, "All Categories") }}
+    {{ ui.select_filter("status", statuses, status, "All Status") }}
+    <span class="ms-auto align-self-center fw-semibold">Total: <span class="amount">{{ total|money }}</span></span>
+  </form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Vendor</th><th>Event</th><th class="text-end">Amount</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for expense in pagination.items %}
+        <tr><td class="text-nowrap">{{ expense.expense_date|date }}</td>
+            <td><a class="record-link" href="{{ url_for('expenses.detail', id=expense.id) }}">{{ expense.description }}</a></td>
+            <td>{{ expense.category }}</td><td>{{ expense.vendor.name if expense.vendor else "—" }}</td>
+            <td>{{ expense.booking.reference if expense.booking else "—" }}</td>
+            <td class="text-end amount">{{ expense.amount|money }}</td><td>{{ ui.badge(expense.status) }}</td>
+            <td>{{ ui.row_actions(url_for('expenses.detail', id=expense.id), url_for('expenses.edit', id=expense.id), url_for('expenses.delete', id=expense.id)) }}</td></tr>
+      {% else %}{{ ui.empty_row(8) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "expenses") }}
+</div>
+{% endblock %}

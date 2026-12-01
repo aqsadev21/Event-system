@@ -1,0 +1,43 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ package.name }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header(package.name, package.description, crumbs=[("Packages", url_for('packages.index')), (package.name, None)]) %}
+  <a href="{{ url_for('packages.edit', id=package.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('packages.delete', id=package.id)) }}
+{% endcall %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card-soft table-card">
+      <div class="card-header"><h2>Included services</h2></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Service</th><th>Category</th><th>Qty</th><th class="text-end">List value</th><th></th></tr></thead>
+        <tbody>
+          {% for item in package.items %}
+            <tr><td><a href="{{ url_for('services.detail', id=item.service.id) }}">{{ item.service.name }}</a></td><td>{{ item.service.category }}</td>
+                <td>{{ item.quantity }}</td><td class="text-end amount">{{ (item.quantity * item.service.unit_price)|money }}</td>
+                <td>{{ ui.row_actions(edit_url=url_for('packages.edit_item', id=package.id, item_id=item.id), delete_url=url_for('packages.delete_item', id=package.id, item_id=item.id)) }}</td></tr>
+          {% else %}{{ ui.empty_row(5, "Add the services this package includes.") }}{% endfor %}
+        </tbody>
+      </table></div>
+      <div class="inline-form">{{ ui.render_form(item_form, action=url_for('packages.add_item', id=package.id), submit_label="Add service", compact=True) }}</div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-soft">
+      <div class="card-header"><h2>Pricing</h2>{{ ui.badge("Active" if package.is_active else "Inactive") }}</div>
+      <div class="card-body">
+        <div class="totals mw-100">
+          <div><span>Services bought separately</span><span class="amount">{{ package.services_value|money }}</span></div>
+          <div><span>Package price</span><span class="amount">{{ package.price|money }}</span></div>
+          <div class="grand"><span>Customer saves</span><span class="amount text-success">{{ (package.services_value - package.price)|money }}</span></div>
+        </div>
+        <hr>
+        {{ ui.details([("Event type", package.event_type.name if package.event_type else "Any"), ("Max guests", package.max_guests),
+                       ("Quotations", package.quotations|length), ("Bookings", package.bookings|length)]) }}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

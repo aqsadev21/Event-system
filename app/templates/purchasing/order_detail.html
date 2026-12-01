@@ -1,0 +1,88 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ order.reference }}{% endblock %}
+
+{% block content %}
+{% set editable = order.status in ("Draft", "Ordered") %}
+{% call ui.page_header("Purchase Order " ~ order.reference, order.vendor.name, crumbs=[("Purchasing", url_for('purchasing.orders')), (order.reference, None)]) %}
+  <a href="{{ url_for('purchasing.order_edit', id=order.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('purchasing.order_delete', id=order.id)) }}
+{% endcall %}
+
+{# workflow progress #}
+{% set steps = ["Draft", "Ordered", "Received"] %}
+{% set current = steps.index(order.status) if order.status in steps else -1 %}
+<div class="card-soft mb-3 p-3 d-flex flex-wrap gap-2 align-items-center">
+  {% for step in steps %}
+    <span class="status-pill {{ 'text-bg-success' if loop.index0 < current or step == 'Received' == order.status }}
+                             {{ 'text-bg-warning' if step == order.status and step != 'Received' }}">{{ loop.index }}. {{ step }}</span>
+    {% if not loop.last %}<i class="bi bi-chevron-right text-muted"></i>{% endif %}
+  {% endfor %}
+  <i class="bi bi-chevron-right text-muted"></i>
+  <span class="status-pill {{ 'text-bg-success' if order.bills }}">4. Supplier bill</span>
+  {% if order.status == "Cancelled" %}{{ ui.badge("Cancelled") }}{% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card-soft table-card mb-3">
+      <div class="card-header"><h2>Order lines</h2></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Item</th><th>Qty</th><th class="text-end">Unit cost</th><th class="text-end">Total</th><th></th></tr></thead>
+        <tbody>
+          {% for line in order.items %}
+            <tr><td><a href="{{ url_for('inventory.detail', id=line.item.id) }}">{{ line.item.name }}</a></td><td>{{ line.quantity }} {{ line.item.unit }}</td>
+                <td class="text-end amount">{{ line.unit_cost|money }}</td><td class="text-end amount">{{ line.total|money }}</td>
+                <td class="text-end">{% if editable %}{{ ui.row_actions(edit_url=url_for('purchasing.order_edit_item', id=order.id, line_id=line.id), delete_url=url_for('purchasing.order_delete_item', id=order.id, line_id=line.id)) }}{% endif %}</td></tr>
+          {% else %}{{ ui.empty_row(5, "Add the items being ordered.") }}{% endfor %}
+        </tbody>
+      </table></div>
+      <div class="card-body"><div class="totals"><div class="grand"><span>Order total</span><span class="amount">{{ order.total|money }}</span></div></div></div>
+      {% if editable %}<div class="inline-form">{{ ui.render_form(item_form, action=url_for('purchasing.order_add_item', id=order.id), submit_label="Add line", col="col-md-4", compact=True) }}</div>{% endif %}
+    </div>
+
+    <div class="card-soft table-card">
+      <div class="card-header"><h2>Supplier bills</h2></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Bill no.</th><th>Bill date</th><th>Due</th><th class="text-end">Amount</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>
+          {% for bill in order.bills %}
+            <tr><td>{{ bill.bill_number }}</td><td>{{ bill.bill_date|date }}</td><td>{{ bill.due_date|date }}</td><td class="text-end amount">{{ bill.amount|money }}</td>
+                <td>{{ ui.badge(bill.status) }}</td>
+                <td><div class="row-actions">
+                  {{ ui.post_button(url_for('purchasing.bill_toggle_paid', bill_id=bill.id), "Mark unpaid" if bill.status == "Paid" else "Mark paid", "check2", "sm btn-light") }}
+                  <a href="{{ url_for('purchasing.bill_edit', bill_id=bill.id) }}" class="btn btn-action text-info" title="Edit" aria-label="Edit"><i class="bi bi-pencil-square"></i></a>{{ ui.delete_button(url_for('purchasing.bill_delete', bill_id=bill.id), icon_only=True) }}</div></td></tr>
+          {% else %}{{ ui.empty_row(6, "No bill recorded yet.") }}{% endfor %}
+        </tbody>
+      </table></div>
+      {% if order.status == "Received" %}
+        <div class="inline-form">{{ ui.render_form(bill_form, action=url_for('purchasing.order_add_bill', id=order.id), submit_label="Record bill", col="col-md-4", compact=True) }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card-soft mb-3">
+      <div class="card-header"><h2>Order</h2>{{ ui.badge(order.status) }}</div>
+      <div class="card-body">{{ ui.details([("Vendor", order.vendor.name), ("Order date", order.order_date|date), ("Expected", order.expected_date|date),
+                                            ("From request", order.purchase_request.reference if order.purchase_request), ("Notes", order.notes)]) }}</div>
+    </div>
+    <div class="card-soft">
+      <div class="card-header"><h2>Goods receipt</h2></div>
+      {% for receipt in order.receipts %}
+        <div class="card-body small"><i class="bi bi-box-seam me-1 text-success"></i>Received {{ receipt.received_date|date }}
+          {% if receipt.received_by %}by {{ receipt.received_by.name }}{% endif %}{% if receipt.notes %} — {{ receipt.notes }}{% endif %}</div>
+      {% else %}
+        {% if order.status == "Ordered" %}
+          <div class="card-body">
+            <p class="small text-muted">Receiving adds every line to stock with an IN movement.</p>
+            {{ ui.render_form(receipt_form, action=url_for('purchasing.order_receive', id=order.id), submit_label="Receive goods", col="col-12", compact=True) }}
+          </div>
+        {% else %}
+          <div class="card-body small text-muted">Set the order status to <strong>Ordered</strong> before receiving goods.</div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

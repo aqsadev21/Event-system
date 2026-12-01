@@ -1,0 +1,21 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Users{% endblock %}
+
+{% block content %}
+{{ ui.page_header("Users & Access", "Accounts that can log in. New users register themselves with the Staff role.", crumbs=[("Settings", url_for('settings.index')), ("Users", None)]) }}
+<div class="card-soft table-card">
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Last login</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for user in pagination.items %}
+        <tr><td class="fw-semibold">{{ user.name }}{% if user.id == current_user.id %} <small class="text-muted">(you)</small>{% endif %}</td>
+            <td>{{ user.email }}</td><td>{{ user.role_names }}</td><td>{{ user.last_login_at|date('%d %b %Y %H:%M') }}</td>
+            <td>{{ ui.badge("Active" if user.active else "Inactive") }}</td>
+            <td>{{ ui.row_actions(edit_url=url_for('settings.user_edit', id=user.id), delete_url=None if user.id == current_user.id else url_for('settings.user_delete', id=user.id)) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "users") }}
+</div>
+{% endblock %}

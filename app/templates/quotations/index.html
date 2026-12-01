@@ -1,0 +1,33 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Quotations{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Quotations", "Build quotations from packages and services. Approved prices are locked.", crumbs=[("Quotations", None)]) %}
+  <a href="{{ url_for('quotations.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Create Quotation</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" class="form-control search-input" placeholder="Search reference or customer…">
+    {{ ui.select_filter("status", statuses, status, "All Status") }}
+    <button class="btn btn-light"><i class="bi bi-search"></i></button>
+  </form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Quote</th><th>Customer</th><th>Event</th><th>Guests</th><th>Valid until</th><th class="text-end">Total</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for quotation in pagination.items %}
+        <tr>
+          <td><a class="record-link" href="{{ url_for('quotations.detail', id=quotation.id) }}">{{ quotation.reference }}</a></td>
+          <td>{{ quotation.customer.name }}</td>
+          <td>{{ quotation.event_type.name if quotation.event_type else "—" }}<small class="d-block text-muted">{{ quotation.package.name if quotation.package else "" }}</small></td>
+          <td>{{ quotation.guest_count }}</td>
+          <td class="{{ 'text-danger' if quotation.valid_until < today and quotation.status in ('Draft', 'Sent') }}">{{ quotation.valid_until|date }}</td>
+          <td class="text-end amount">{{ quotation.total|money }}</td><td>{{ ui.badge(quotation.status) }}</td>
+          <td>{{ ui.row_actions(url_for('quotations.detail', id=quotation.id), url_for('quotations.edit', id=quotation.id), url_for('quotations.delete', id=quotation.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(8) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "quotations") }}
+</div>
+{% endblock %}

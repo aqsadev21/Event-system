@@ -1,0 +1,80 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ invoice.number }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Invoice " ~ invoice.number, invoice.customer.name, crumbs=[("Billing", url_for('billing.index')), (invoice.number, None)]) %}
+  <button type="button" class="btn btn-light" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+  <a href="{{ url_for('billing.edit', id=invoice.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('billing.delete', id=invoice.id)) }}
+{% endcall %}
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card-soft table-card">
+      <div class="card-header">
+        <div><h2 class="d-inline me-2">{{ invoice.number }}</h2>{{ ui.badge(invoice.status) }}</div>
+        <span class="small text-muted">Issued {{ invoice.issue_date|date }} · due {{ invoice.due_date|date }}</span>
+      </div>
+      <div class="card-body pb-0">
+        {{ ui.details([("Customer", invoice.customer.name), ("Phone", invoice.customer.phone),
+                       ("Event", invoice.booking.reference ~ " · " ~ invoice.booking.title if invoice.booking),
+                       ("Event date", invoice.booking.event_date|date if invoice.booking)]) }}
+      </div>
+      <div class="table-responsive mt-3"><table class="table">
+        <thead><tr><th>#</th><th>Description</th><th>Qty</th><th class="text-end">Unit price</th><th class="text-end">Total</th><th></th></tr></thead>
+        <tbody>
+          {% for item in invoice.items %}
+            <tr><td class="text-muted">{{ loop.index }}</td><td>{{ item.description }}</td><td>{{ item.quantity }}</td>
+                <td class="text-end amount">{{ item.unit_price|money }}</td><td class="text-end amount">{{ item.total|money }}</td>
+                <td>{{ ui.row_actions(edit_url=url_for('billing.edit_item', id=invoice.id, item_id=item.id), delete_url=url_for('billing.delete_item', id=invoice.id, item_id=item.id)) }}</td></tr>
+          {% else %}{{ ui.empty_row(6, "No items — add them below.") }}{% endfor %}
+        </tbody>
+      </table></div>
+      <div class="card-body">
+        <div class="totals">
+          <div><span>Subtotal</span><span class="amount">{{ invoice.subtotal|money }}</span></div>
+          <div><span>Discount</span><span class="amount">− {{ invoice.discount|money }}</span></div>
+          <div><span>Tax ({{ invoice.tax_rate|round(1) }}%)</span><span class="amount">{{ invoice.tax_amount|money }}</span></div>
+          <div class="grand"><span>Grand total</span><span class="amount">{{ invoice.total|money }}</span></div>
+          <div><span>Paid</span><span class="amount text-success">{{ invoice.amount_paid|money }}</span></div>
+          <div class="fw-bold"><span>Balance due</span><span class="amount {{ 'text-danger' if invoice.balance > 0 }}">{{ invoice.balance|money }}</span></div>
+        </div>
+      </div>
+      <div class="inline-form">
+        <h3 class="card-title-sm mb-2">Add invoice item</h3>
+        {{ ui.render_form(item_form, action=url_for('billing.add_item', id=invoice.id), submit_label="Add item", col="col-md-4", compact=True) }}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card-soft mb-3">
+      <div class="card-header"><h2>Payment progress</h2></div>
+      <div class="card-body">
+        {% set pct = (invoice.amount_paid / invoice.total * 100) if invoice.total else 0 %}
+        <div class="d-flex justify-content-between small mb-1"><span>{{ pct|round|int }}% paid</span><span>{{ invoice.balance|money }} left</span></div>
+        <div class="progress"><div class="progress-bar" style="width: {{ [pct, 100]|min }}%"></div></div>
+      </div>
+    </div>
+    <div class="card-soft">
+      <div class="card-header"><h2>Payments ({{ invoice.payments|length }})</h2></div>
+      <ul class="list-clean">
+        {% for payment in invoice.payments %}
+          <li><div><strong class="amount">{{ payment.amount|money }}</strong> <small class="text-muted">via {{ payment.method }}</small>
+                <small class="d-block text-muted">{{ payment.paid_on|date }}{% if payment.reference %} · ref {{ payment.reference }}{% endif %}{% if payment.received_by %} · {{ payment.received_by.name }}{% endif %}</small></div>
+              <div class="row-actions"><a href="{{ url_for('billing.edit_payment', id=invoice.id, payment_id=payment.id) }}" class="btn btn-action text-info" title="Edit" aria-label="Edit"><i class="bi bi-pencil-square"></i></a>{{ ui.delete_button(url_for('billing.delete_payment', id=invoice.id, payment_id=payment.id), icon_only=True, confirm="Delete this payment? The balance will be recalculated.") }}</div></li>
+        {% else %}<li class="text-muted small">No payments yet.</li>{% endfor %}
+      </ul>
+      {% if invoice.balance > 0 and invoice.status != "Cancelled" %}
+        <div class="inline-form">
+          <h3 class="card-title-sm mb-2">Record payment</h3>
+          {{ ui.render_form(payment_form, action=url_for('billing.add_payment', id=invoice.id), submit_label="Record payment", col="col-6", compact=True) }}
+        </div>
+      {% elif invoice.balance <= 0 %}
+        <div class="p-3"><div class="alert alert-success mb-0 py-2"><i class="bi bi-check-circle me-1"></i>Fully paid.</div></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

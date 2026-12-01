@@ -1,0 +1,39 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ member.name }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header(member.name, member.designation, crumbs=[("Staff", url_for('staff.index')), (member.name, None)]) %}
+  <a href="{{ url_for('staff.edit', id=member.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('staff.delete', id=member.id)) }}
+{% endcall %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card-soft">
+      <div class="card-header"><h2>Profile</h2>{{ ui.badge(member.status) }}</div>
+      <div class="card-body">{{ ui.details([("Phone", member.phone), ("Email", member.email), ("Daily wage", member.daily_wage|money),
+                                            ("Joined", member.joined_on|date), ("Branch", member.branch.name if member.branch),
+                                            ("Login account", member.user.email if member.user)]) }}</div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card-soft mb-3">
+      <div class="card-header"><h2>Upcoming assignments</h2><span class="small text-muted">Assign staff from an event's page</span></div>
+      <ul class="list-clean">
+        {% for a in upcoming %}
+          <li><div><a href="{{ url_for('events.detail', id=a.booking.id) }}" class="fw-semibold">{{ a.booking.reference }} · {{ a.booking.title }}</a>
+                <small class="d-block text-muted">{{ a.booking.event_date|date }} · {{ a.shift_start|time }}–{{ a.shift_end|time }} · {{ a.duty }}</small></div></li>
+        {% else %}<li class="text-muted small">No upcoming assignments.</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="card-soft">
+      <div class="card-header"><h2>Tasks</h2><a href="{{ url_for('tasks.create') }}" class="small">New task</a></div>
+      <ul class="list-clean">
+        {% for task in member.tasks|sort(attribute='due_date') %}
+          <li><a href="{{ url_for('tasks.detail', id=task.id) }}">{{ task.title }}</a><span class="small text-muted">{{ task.due_date|date }}</span>{{ ui.badge(task.status) }}</li>
+        {% else %}<li class="text-muted small">No tasks.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

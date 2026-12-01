@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Packages{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Packages", "Pre-built bundles of services offered at a package price.", crumbs=[("Packages", None)]) %}
+  <a href="{{ url_for('packages.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Create Package</a>
+{% endcall %}
+<div class="row g-3">
+  {% for package in pagination.items %}
+    <div class="col-md-6 col-xl-4">
+      <div class="card-soft h-100 d-flex flex-column">
+        <div class="card-header"><h2><a href="{{ url_for('packages.detail', id=package.id) }}" class="text-reset text-decoration-none">{{ package.name }}</a></h2>
+          {{ ui.badge("Active" if package.is_active else "Inactive") }}</div>
+        <div class="card-body flex-grow-1">
+          <div class="stat-value mb-1">{{ package.price|money }}</div>
+          <p class="small text-muted">{{ package.event_type.name if package.event_type else "Any event" }} · up to {{ package.max_guests }} guests</p>
+          <ul class="small mb-0">{% for item in package.items %}<li>{{ item.service.name }}{% if item.quantity > 1 %} × {{ item.quantity }}{% endif %}</li>
+            {% else %}<li class="text-muted">No services yet</li>{% endfor %}</ul>
+        </div>
+        <div class="table-footer">{{ ui.row_actions(url_for('packages.detail', id=package.id), url_for('packages.edit', id=package.id), url_for('packages.delete', id=package.id)) }}</div>
+      </div>
+    </div>
+  {% else %}
+    <div class="col-12"><div class="card-soft p-5 text-center text-muted">No packages yet.</div></div>
+  {% endfor %}
+</div>
+<div class="card-soft mt-3">{{ ui.pagination_bar(pagination, "packages") }}</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ service.name }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header(service.name, service.category, crumbs=[("Services", url_for('services.index')), (service.name, None)]) %}
+  <a href="{{ url_for('services.edit', id=service.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('services.delete', id=service.id)) }}
+{% endcall %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card-soft h-100">
+      <div class="card-header"><h2>Details</h2>{{ ui.badge("Active" if service.is_active else "Inactive") }}</div>
+      <div class="card-body">{{ ui.details([("Price", service.unit_price|money ~ " " ~ service.unit), ("Category", service.category),
+                                            ("Description", service.description), ("Added", service.created_at|date)]) }}</div>
+    </div>
+  </div>
+  <div class="col-lg-3">
+    <div class="card-soft h-100"><div class="card-header"><h2>In packages</h2></div>
+      <ul class="list-clean">{% for i in service.package_items %}<li><a href="{{ url_for('packages.detail', id=i.package.id) }}">{{ i.package.name }}</a><span>× {{ i.quantity }}</span></li>
+      {% else %}<li class="text-muted small">Not in any package.</li>{% endfor %}</ul></div>
+  </div>
+  <div class="col-lg-3">
+    <div class="card-soft h-100"><div class="card-header"><h2>Supplied by</h2></div>
+      <ul class="list-clean">{% for v in service.vendor_services %}<li><a href="{{ url_for('vendors.detail', id=v.vendor.id) }}">{{ v.vendor.name }}</a><span class="amount small">{{ v.rate|money }}</span></li>
+      {% else %}<li class="text-muted small">No vendors linked.</li>{% endfor %}</ul></div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Venues{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Venues", "Halls and lawns with capacity, pricing and availability.", crumbs=[("Venues", None)]) %}
+  <a href="{{ url_for('venues.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Venue</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">
+    <input type="number" min="1" name="min_capacity" value="{{ min_capacity or '' }}" class="form-control" placeholder="Minimum capacity">
+    <button class="btn btn-light">Filter</button>
+  </form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Venue</th><th>Location</th><th>Capacity</th><th>Base price</th><th>Facilities</th><th>Bookings</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for venue in pagination.items %}
+        <tr>
+          <td><a class="record-link" href="{{ url_for('venues.detail', id=venue.id) }}">{{ venue.name }}</a>
+              <small class="d-block text-muted">{{ venue.branch.name if venue.branch else '' }}</small></td>
+          <td>{{ venue.location }}</td><td>{{ venue.capacity }} guests</td><td class="amount">{{ venue.base_price|money }}</td>
+          <td class="small">{% if venue.has_ac %}<i class="bi bi-snow me-1" title="Air conditioned"></i>AC {% endif %}
+                            {% if venue.has_parking %}<i class="bi bi-p-square ms-1 me-1" title="Parking"></i>Parking{% endif %}</td>
+          <td>{{ venue.bookings|length }}</td><td>{{ ui.badge(venue.status) }}</td>
+          <td>{{ ui.row_actions(url_for('venues.detail', id=venue.id), url_for('venues.edit', id=venue.id), url_for('venues.delete', id=venue.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(8) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "venues") }}
+</div>
+{% endblock %}

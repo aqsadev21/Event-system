@@ -1,0 +1,47 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ order.reference }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Rental " ~ order.reference, order.customer.name, crumbs=[("Rentals", url_for('rentals.index')), (order.reference, None)]) %}
+  {% if transition %}{{ ui.post_button(url_for('rentals.advance', id=order.id), transition[2], "arrow-right-circle") }}{% endif %}
+  <a href="{{ url_for('rentals.edit', id=order.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('rentals.delete', id=order.id)) }}
+{% endcall %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card-soft table-card">
+      <div class="card-header"><h2>Items</h2></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Item</th><th>Qty</th><th class="text-end">Daily rate</th><th class="text-end">× {{ order.days }} day(s)</th><th></th></tr></thead>
+        <tbody>
+          {% for line in order.items %}
+            <tr><td><a href="{{ url_for('inventory.detail', id=line.item.id) }}">{{ line.item.name }}</a><small class="d-block text-muted">{{ line.item.quantity_on_hand }} in store now</small></td>
+                <td>{{ line.quantity }}</td><td class="text-end amount">{{ line.daily_rate|money }}</td>
+                <td class="text-end amount">{{ (line.quantity * line.daily_rate * order.days)|money }}</td>
+                <td class="text-end">{% if order.status == "Reserved" %}{{ ui.row_actions(edit_url=url_for('rentals.edit_item', id=order.id, line_id=line.id), delete_url=url_for('rentals.delete_item', id=order.id, line_id=line.id)) }}{% endif %}</td></tr>
+          {% else %}{{ ui.empty_row(5, "Add the items being rented.") }}{% endfor %}
+        </tbody>
+      </table></div>
+      <div class="card-body"><div class="totals">
+        <div class="grand"><span>Rental value</span><span class="amount">{{ order.total|money }}</span></div>
+        <div><span>Refundable deposit (liability)</span><span class="amount">{{ order.deposit|money }}</span></div>
+      </div></div>
+      {% if order.status == "Reserved" %}
+        <div class="inline-form">{{ ui.render_form(item_form, action=url_for('rentals.add_item', id=order.id), submit_label="Add item", compact=True) }}</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-soft">
+      <div class="card-header"><h2>Order</h2>{{ ui.badge(order.status) }}</div>
+      <div class="card-body">
+        {{ ui.details([("Customer", order.customer.name), ("From", order.start_date|date), ("To", order.end_date|date),
+                       ("Event", order.booking.reference if order.booking), ("Notes", order.notes)]) }}
+        <hr>
+        <p class="small text-muted mb-0"><strong>Dispatch</strong> issues the items from stock (OUT movements); <strong>Mark returned</strong> puts them back (RETURN movements).</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

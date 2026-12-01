@@ -1,0 +1,55 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ venue.name }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header(venue.name, venue.location, crumbs=[("Venues", url_for('venues.index')), (venue.name, None)]) %}
+  <a href="{{ url_for('events.create') }}" class="btn btn-light"><i class="bi bi-calendar-plus me-1"></i>New Booking</a>
+  <a href="{{ url_for('venues.edit', id=venue.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('venues.delete', id=venue.id)) }}
+{% endcall %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-soft mb-3">
+      <div class="card-header"><h2>Venue details</h2>{{ ui.badge(venue.status) }}</div>
+      <div class="card-body">
+        {{ ui.details([("Capacity", venue.capacity ~ " guests"), ("Base price", venue.base_price|money),
+                       ("Branch", venue.branch.name if venue.branch), ("Air conditioned", "Yes" if venue.has_ac else "No"),
+                       ("Parking", "Yes" if venue.has_parking else "No"), ("Description", venue.description)]) }}
+      </div>
+    </div>
+    <div class="card-soft table-card">
+      <div class="card-header"><h2>Bookings at this venue</h2></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Ref</th><th>Event</th><th>Date</th><th>Time</th><th>Guests</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for b in venue.bookings|sort(attribute='event_date', reverse=True) %}
+            <tr><td><a class="record-link" href="{{ url_for('events.detail', id=b.id) }}">{{ b.reference }}</a></td><td>{{ b.title }}</td>
+                <td>{{ b.event_date|date }}</td><td class="text-nowrap">{{ b.start_time|time }}–{{ b.end_time|time }}</td>
+                <td>{{ b.guest_count }}</td><td>{{ ui.badge(b.status) }}</td></tr>
+          {% else %}{{ ui.empty_row(6, "No bookings yet.") }}{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-soft">
+      <div class="card-header"><h2>Holds & availability</h2></div>
+      <ul class="list-clean">
+        {% for hold in venue.holds %}
+          <li>
+            <div><strong>{{ hold.reason }}</strong>{% if hold.booking %} · <a href="{{ url_for('events.detail', id=hold.booking.id) }}">{{ hold.booking.reference }}</a>{% endif %}
+              <small class="d-block text-muted">{{ hold.start_at|date('%d %b %Y %H:%M') }} → {{ hold.end_at|date('%d %b %H:%M') }}</small></div>
+            {% if not hold.booking %}{{ ui.row_actions(edit_url=url_for('venues.edit_hold', id=venue.id, hold_id=hold.id), delete_url=url_for('venues.delete_hold', id=venue.id, hold_id=hold.id)) }}
+            {% elif hold.booking.status == "Cancelled" %}<small class="text-muted">cancelled</small>{% endif %}
+          </li>
+        {% else %}<li class="text-muted small">The venue has no holds.</li>{% endfor %}
+      </ul>
+      <div class="inline-form">
+        <h3 class="card-title-sm mb-2">Block for maintenance / setup</h3>
+        {{ ui.render_form(hold_form, action=url_for('venues.add_hold', id=venue.id), submit_label="Block venue", compact=True) }}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

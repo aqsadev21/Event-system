@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{# Layout for pages shown to logged-out visitors: a centred card, no sidebar. #}
+
+{% block body %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-side">
+      <span class="brand-mark lg"><i class="bi bi-calendar2-star"></i></span>
+      <h2>EventPro</h2>
+      <p>Event Management System</p>
+      <ul class="auth-points">
+        <li><i class="bi bi-check2-circle"></i>Plan bookings, venues & catering</li>
+        <li><i class="bi bi-check2-circle"></i>Quotations, invoices & payments</li>
+        <li><i class="bi bi-check2-circle"></i>Inventory, staff & reports</li>
+      </ul>
+    </div>
+    <div class="auth-main">
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ quotation.reference }}{% endblock %}
+
+{% block content %}
+{% set locked = quotation.status in ("Approved", "Converted") %}
+{% call ui.page_header("Quotation " ~ quotation.reference, quotation.customer.name, crumbs=[("Quotations", url_for('quotations.index')), (quotation.reference, None)]) %}
+  {% if quotation.status == "Approved" and not quotation.bookings %}
+    <a href="{{ url_for('events.create', quotation_id=quotation.id) }}" class="btn btn-primary"><i class="bi bi-calendar-check me-1"></i>Convert to Booking</a>
+  {% endif %}
+  <a href="{{ url_for('quotations.edit', id=quotation.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('quotations.delete', id=quotation.id)) }}
+{% endcall %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card-soft table-card">
+      <div class="card-header"><h2>Line items</h2>{% if locked %}<span class="small text-muted"><i class="bi bi-lock me-1"></i>Prices locked</span>{% endif %}</div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>#</th><th>Description</th><th>Qty</th><th class="text-end">Unit price</th><th class="text-end">Total</th><th></th></tr></thead>
+        <tbody>
+          {% for item in quotation.items %}
+            <tr><td class="text-muted">{{ loop.index }}</td><td>{{ item.description }}</td><td>{{ item.quantity }}</td>
+                <td class="text-end amount">{{ item.unit_price|money }}</td><td class="text-end amount">{{ item.total|money }}</td>
+                <td class="text-end">{% if not locked %}{{ ui.row_actions(edit_url=url_for('quotations.edit_item', id=quotation.id, item_id=item.id), delete_url=url_for('quotations.delete_item', id=quotation.id, item_id=item.id)) }}{% endif %}</td></tr>
+          {% else %}{{ ui.empty_row(6, "No items yet — add services below.") }}{% endfor %}
+        </tbody>
+      </table></div>
+      <div class="card-body">
+        <div class="totals">
+          <div><span>Subtotal</span><span class="amount">{{ quotation.subtotal|money }}</span></div>
+          <div><span>Discount</span><span class="amount">− {{ quotation.discount|money }}</span></div>
+          <div><span>Tax ({{ quotation.tax_rate|round(1) }}%)</span><span class="amount">{{ quotation.tax_amount|money }}</span></div>
+          <div class="grand"><span>Total</span><span class="amount">{{ quotation.total|money }}</span></div>
+        </div>
+      </div>
+      {% if not locked %}
+        <div class="inline-form">
+          <h3 class="card-title-sm mb-2">Add item</h3>
+          {{ ui.render_form(item_form, action=url_for('quotations.add_item', id=quotation.id), submit_label="Add item", col="col-md-4", compact=True) }}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-soft mb-3">
+      <div class="card-header"><h2>Summary</h2>{{ ui.badge(quotation.status) }}</div>
+      <div class="card-body">
+        {{ ui.details([("Customer", quotation.customer.name), ("Event type", quotation.event_type.name if quotation.event_type),
+                       ("Event date", quotation.event_date|date), ("Guests", quotation.guest_count),
+                       ("Package", quotation.package.name if quotation.package), ("Valid until", quotation.valid_until|date),
+                       ("Inquiry", "#" ~ quotation.inquiry.id if quotation.inquiry), ("Notes", quotation.notes)]) }}
+      </div>
+    </div>
+    {% if quotation.bookings %}
+      <div class="card-soft"><div class="card-header"><h2>Booking</h2></div>
+        <ul class="list-clean">{% for b in quotation.bookings %}<li><a href="{{ url_for('events.detail', id=b.id) }}">{{ b.reference }} · {{ b.title }}</a>{{ ui.badge(b.status) }}</li>{% endfor %}</ul>
+      </div>
+    {% elif quotation.status != "Approved" %}
+      <p class="small text-muted px-1">Set the status to <strong>Approved</strong> (Edit) to convert this quotation into a booking.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

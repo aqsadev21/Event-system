@@ -1,0 +1,27 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Services{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Services", "Everything you sell — used in packages, quotations and events.", crumbs=[("Services", None)]) %}
+  <a href="{{ url_for('services.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Service</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">{{ ui.select_filter("category", categories, category, "All Categories") }}</form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Service</th><th>Category</th><th class="text-end">Price</th><th>Charged</th><th>Used in</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for service in pagination.items %}
+        <tr>
+          <td><a class="record-link" href="{{ url_for('services.detail', id=service.id) }}">{{ service.name }}</a></td>
+          <td>{{ service.category }}</td><td class="text-end amount">{{ service.unit_price|money }}</td><td>{{ service.unit }}</td>
+          <td class="small text-muted">{{ service.package_items|length }} packages · {{ service.event_services|length }} events</td>
+          <td>{{ ui.badge("Active" if service.is_active else "Inactive") }}</td>
+          <td>{{ ui.row_actions(url_for('services.detail', id=service.id), url_for('services.edit', id=service.id), url_for('services.delete', id=service.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(7) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "services") }}
+</div>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Reports{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Reports & Analytics", "Every figure is calculated live from the database.", crumbs=[("Reports", None)]) %}
+  <form method="get" class="d-flex gap-2">
+    <select name="year" class="form-select" onchange="this.form.submit()" aria-label="Year">
+      {% for y in range(today.year - 2, today.year + 2) %}<option value="{{ y }}" {{ 'selected' if y == year }}>{{ y }}</option>{% endfor %}
+    </select>
+  </form>
+  <a href="{{ url_for('reports.export_bookings') }}" class="btn btn-light text-nowrap"><i class="bi bi-download me-1"></i>Bookings CSV</a>
+{% endcall %}
+
+{% set cards = [("Invoiced", summary.invoiced|money, "receipt", "purple"), ("Received", summary.received|money, "cash-stack", "green"),
+                ("Outstanding", summary.outstanding|money, "hourglass-split", "orange"), ("Expenses", summary.expenses|money, "wallet2", "blue"),
+                ("Net cash (received − paid expenses)", summary.net_cash|money, "graph-up-arrow", "green"),
+                ("Supplier bills unpaid", summary.payables|money, "shop", "orange"),
+                ("Total bookings", summary.bookings, "calendar-event", "purple"),
+                ("Stock value (" ~ summary.low_stock ~ " low)", summary.stock_value|money, "boxes", "blue")] %}
+<div class="row g-3 mb-4">
+  {% for label, value, icon, color in cards %}
+    <div class="col-sm-6 col-xl-3"><div class="card-soft stat-card">
+      <div class="stat-icon {{ color }}"><i class="bi bi-{{ icon }}"></i></div>
+      <div><div class="stat-label">{{ label }}</div><div class="stat-value fs-5">{{ value }}</div></div>
+    </div></div>
+  {% endfor %}
+</div>
+
+<div class="card-soft mb-4">
+  <div class="card-header"><h2>Monthly revenue vs expenses — {{ year }}</h2></div>
+  <div class="card-body"><canvas id="monthlyChart" height="90" aria-label="Monthly revenue and expenses" role="img"></canvas></div>
+</div>
+
+<div class="row g-3">
+  {% macro simple_table(title, headers, rows, money_cols=[]) %}
+    <div class="card-soft table-card h-100">
+      <div class="card-header"><h2>{{ title }}</h2></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr>{% for h in headers %}<th class="{{ 'text-end' if loop.index0 in money_cols or loop.index0 > 0 }}">{{ h }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>{% for cell in row %}<td class="{{ 'text-end amount' if loop.index0 > 0 }}">{{ cell|money if loop.index0 in money_cols else cell }}</td>{% endfor %}</tr>
+          {% else %}{{ ui.empty_row(headers|length, "No data yet.") }}{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  {% endmacro %}
+  <div class="col-md-6 col-xl-4">{{ simple_table("Bookings by status", ["Status", "Bookings"], bookings_by_status) }}</div>
+  <div class="col-md-6 col-xl-4">{{ simple_table("Bookings by event type", ["Event type", "Bookings"], bookings_by_type) }}</div>
+  <div class="col-md-6 col-xl-4">{{ simple_table("Top customers (payments)", ["Customer", "Paid"], top_customers, [1]) }}</div>
+  <div class="col-md-6 col-xl-6">{{ simple_table("Venue utilisation", ["Venue", "Bookings", "Guests hosted"], venue_usage) }}</div>
+  <div class="col-xl-6">{{ simple_table("Expenses by category", ["Category", "Amount"], expenses_by_category, [1]) }}</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  new Chart(document.getElementById("monthlyChart"), {
+    type: "bar",
+    data: { labels: ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
+      datasets: [{ label: "Revenue received", data: {{ monthly_revenue|tojson }}, backgroundColor: "#6d4aff", borderRadius: 6 },
+                 { label: "Expenses", data: {{ monthly_expenses|tojson }}, backgroundColor: "#c9bcff", borderRadius: 6 }] },
+    options: { scales: { y: { beginAtZero: true, ticks: { callback: v => (v / 1000) + "k" } }, x: { grid: { display: false } } } }
+  });
+</script>
+{% endblock %}

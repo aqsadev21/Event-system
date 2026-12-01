@@ -1,0 +1,38 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Tasks{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Tasks & Schedule", "Event to-dos with owners and due dates.", crumbs=[("Tasks", None)]) %}
+  <a href="{{ url_for('tasks.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>New Task</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">
+    {{ ui.select_filter("status", statuses, status, "All Status") }}
+    {{ ui.select_filter("priority", priorities, priority, "All Priorities") }}
+  </form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th style="width:40px"></th><th>Task</th><th>Event</th><th>Assigned to</th><th>Due</th><th>Priority</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for task in pagination.items %}
+        {% set overdue = task.due_date < today and task.status != "Done" %}
+        <tr class="{{ 'opacity-50' if task.status == 'Done' }}">
+          <td>
+            <form method="post" action="{{ url_for('tasks.complete', id=task.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-action" title="Toggle done" aria-label="Toggle done"><i class="bi bi-{{ 'check-circle-fill text-success' if task.status == 'Done' else 'circle' }}"></i></button>
+            </form>
+          </td>
+          <td><a class="record-link" href="{{ url_for('tasks.detail', id=task.id) }}">{{ task.title }}</a></td>
+          <td>{{ task.booking.reference if task.booking else "—" }}</td>
+          <td>{{ task.assignee.name if task.assignee else "Unassigned" }}</td>
+          <td class="{{ 'text-danger fw-semibold' if overdue }}">{{ task.due_date|date }}{% if overdue %} <i class="bi bi-exclamation-circle" title="Overdue"></i>{% endif %}</td>
+          <td>{{ ui.badge(task.priority) }}</td><td>{{ ui.badge(task.status) }}</td>
+          <td>{{ ui.row_actions(url_for('tasks.detail', id=task.id), url_for('tasks.edit', id=task.id), url_for('tasks.delete', id=task.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(8) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "tasks") }}
+</div>
+{% endblock %}

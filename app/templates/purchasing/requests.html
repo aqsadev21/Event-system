@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Purchase Requests{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Purchasing", "Request → approval → purchase order → goods receipt → supplier bill.", crumbs=[("Purchasing", None)]) %}
+  <a href="{{ url_for('purchasing.request_create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Purchase Request</a>
+{% endcall %}
+{% include "purchasing/_tabs.html" %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">{{ ui.select_filter("status", statuses, status, "All Status") }}</form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Request</th><th>Item</th><th>Qty</th><th>Reason</th><th>Requested by</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for pr in pagination.items %}
+        <tr>
+          <td class="fw-semibold">{{ pr.reference }}<small class="d-block text-muted fw-normal">{{ pr.created_at|date }}</small></td>
+          <td><a href="{{ url_for('inventory.detail', id=pr.item.id) }}">{{ pr.item.name }}</a></td><td>{{ pr.quantity }}</td>
+          <td class="small">{{ pr.reason }}</td><td>{{ pr.requested_by.name if pr.requested_by else "—" }}</td><td>{{ ui.badge(pr.status) }}</td>
+          <td><div class="row-actions">
+            {% if pr.status == "Approved" %}<a href="{{ url_for('purchasing.order_create', request_id=pr.id) }}" class="btn btn-sm btn-outline-primary me-1">Create PO</a>{% endif %}
+            {{ ui.row_actions(edit_url=url_for('purchasing.request_edit', id=pr.id), delete_url=url_for('purchasing.request_delete', id=pr.id)) }}
+          </div></td>
+        </tr>
+      {% else %}{{ ui.empty_row(7) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "requests") }}
+</div>
+{% endblock %}

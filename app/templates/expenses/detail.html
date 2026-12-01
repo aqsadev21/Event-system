@@ -1,0 +1,19 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Expense #{{ expense.id }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header(expense.description, expense.category ~ " expense", crumbs=[("Expenses", url_for('expenses.index')), ("#" ~ expense.id, None)]) %}
+  <a href="{{ url_for('expenses.edit', id=expense.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('expenses.delete', id=expense.id)) }}
+{% endcall %}
+<div class="card-soft" style="max-width: 820px">
+  <div class="card-header"><h2 class="amount">{{ expense.amount|money }}</h2>{{ ui.badge(expense.status) }}</div>
+  <div class="card-body">
+    {{ ui.details([("Date", expense.expense_date|date), ("Category", expense.category), ("Vendor", expense.vendor.name if expense.vendor),
+                   ("Event", expense.booking.reference ~ " · " ~ expense.booking.title if expense.booking),
+                   ("Branch", expense.branch.name if expense.branch), ("Recorded by", expense.created_by.name if expense.created_by),
+                   ("Recorded on", expense.created_at|date('%d %b %Y %H:%M'))]) }}
+  </div>
+</div>
+{% endblock %}

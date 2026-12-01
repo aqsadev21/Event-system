@@ -1,0 +1,147 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ booking.reference }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header(booking.title, booking.reference ~ " · " ~ booking.event_type.name ~ " · booked by " ~ booking.customer.name,
+                       crumbs=[("Events", url_for('events.index')), (booking.reference, None)]) %}
+  <a href="{{ url_for('billing.create', booking_id=booking.id) }}" class="btn btn-light"><i class="bi bi-receipt me-1"></i>Generate Invoice</a>
+  <a href="{{ url_for('events.edit', id=booking.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('events.delete', id=booking.id), confirm="Delete this booking and its schedule, services, staff and catering?") }}
+{% endcall %}
+
+<div class="row g-3">
+  {# ------------------------------------------------------------ left column #}
+  <div class="col-xl-8">
+    <div class="card-soft mb-3">
+      <div class="card-header"><h2>Booking details</h2>
+        <form method="post" action="{{ url_for('events.update_status', id=booking.id) }}" class="d-flex gap-2 align-items-center">
+          {{ forms.status.hidden_tag() }}
+          {{ forms.status.status(class="form-select form-select-sm", **{"aria-label": "Booking status"}) }}
+          <button class="btn btn-sm btn-primary text-nowrap">Update status</button>
+        </form>
+      </div>
+      <div class="card-body">
+        {{ ui.details([("Customer", booking.customer.name), ("Phone", booking.customer.phone), ("Event date", booking.event_date|date('%A, %d %B %Y')),
+                       ("Time", (booking.start_time|time) ~ " – " ~ (booking.end_time|time)), ("Venue", booking.venue.name),
+                       ("Guests", booking.guest_count ~ " / capacity " ~ booking.venue.capacity), ("Package", booking.package.name if booking.package),
+                       ("From quotation", booking.quotation.reference if booking.quotation), ("Status", booking.status),
+                       ("Created by", booking.created_by.name if booking.created_by), ("Notes", booking.notes)]) }}
+      </div>
+    </div>
+
+    <div class="card-soft mb-3 table-card" id="schedule">
+      <div class="card-header"><h2><i class="bi bi-list-ol me-1"></i>Run-sheet</h2></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Time</th><th>Activity</th><th>Responsible</th><th></th></tr></thead>
+        <tbody>
+          {% for item in booking.schedules %}
+            <tr><td class="text-nowrap">{{ item.start_time|time }}{% if item.end_time %} – {{ item.end_time|time }}{% endif %}</td>
+                <td>{{ item.activity }}</td><td>{{ item.responsible or "—" }}</td>
+                <td>{{ ui.row_actions(edit_url=url_for('events.edit_schedule', id=booking.id, child_id=item.id), delete_url=url_for('events.delete_schedule', id=booking.id, child_id=item.id)) }}</td></tr>
+          {% else %}{{ ui.empty_row(4, "No run-sheet items yet.") }}{% endfor %}
+        </tbody>
+      </table></div>
+      <div class="inline-form">{{ ui.render_form(forms.schedule, action=url_for('events.add_schedule', id=booking.id), submit_label="Add to run-sheet", col="col-md-3", compact=True) }}</div>
+    </div>
+
+    <div class="card-soft mb-3 table-card" id="services">
+      <div class="card-header"><h2><i class="bi bi-stars me-1"></i>Services</h2><span class="amount fw-semibold">{{ booking.services_total|money }}</span></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Service</th><th>Qty</th><th>Unit price</th><th>Total</th><th></th></tr></thead>
+        <tbody>
+          {% for line in booking.services %}
+            <tr><td>{{ line.service.name }}<small class="d-block text-muted">{{ line.notes or line.service.category }}</small></td>
+                <td>{{ line.quantity }}</td><td class="amount">{{ line.unit_price|money }}</td><td class="amount">{{ line.total|money }}</td>
+                <td>{{ ui.row_actions(edit_url=url_for('events.edit_service', id=booking.id, child_id=line.id), delete_url=url_for('events.delete_service', id=booking.id, child_id=line.id)) }}</td></tr>
+          {% else %}{{ ui.empty_row(5, "No services added.") }}{% endfor %}
+        </tbody>
+      </table></div>
+      <div class="inline-form">{{ ui.render_form(forms.service, action=url_for('events.add_service', id=booking.id), submit_label="Add service", compact=True) }}</div>
+    </div>
+
+    <div class="card-soft mb-3 table-card" id="catering">
+      <div class="card-header"><h2><i class="bi bi-egg-fried me-1"></i>Catering</h2></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Menu</th><th>Guests</th><th>Per head</th><th>Total</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {% for order in booking.catering_orders %}
+            <tr><td><a href="{{ url_for('menus.detail', id=order.menu.id) }}">{{ order.menu.name }}</a></td><td>{{ order.guest_count }}</td>
+                <td class="amount">{{ order.price_per_head|money }}</td><td class="amount">{{ order.total|money }}</td><td>{{ ui.badge(order.status) }}</td>
+                <td>{{ ui.row_actions(edit_url=url_for('events.edit_catering', id=booking.id, child_id=order.id),
+                                      delete_url=url_for('events.delete_catering', id=booking.id, child_id=order.id)) }}</td></tr>
+          {% else %}{{ ui.empty_row(6, "No catering ordered.") }}{% endfor %}
+        </tbody>
+      </table></div>
+      <div class="inline-form">{{ ui.render_form(forms.catering, action=url_for('events.add_catering', id=booking.id), submit_label="Add catering", compact=True) }}</div>
+    </div>
+
+    <div class="card-soft mb-3 table-card" id="decoration">
+      <div class="card-header"><h2><i class="bi bi-flower1 me-1"></i>Decoration</h2></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Theme</th><th>Colours</th><th>Vendor</th><th>Budget</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {% for design in booking.decoration_designs %}
+            <tr><td>{{ design.theme }}</td><td>{{ design.color_scheme or "—" }}</td><td>{{ design.vendor.name if design.vendor else "In-house" }}</td>
+                <td class="amount">{{ design.budget|money }}</td><td>{{ ui.badge(design.status) }}</td>
+                <td>{{ ui.row_actions(edit_url=url_for('events.edit_decoration', id=booking.id, child_id=design.id),
+                                      delete_url=url_for('events.delete_decoration', id=booking.id, child_id=design.id)) }}</td></tr>
+          {% else %}{{ ui.empty_row(6, "No decoration design yet.") }}{% endfor %}
+        </tbody>
+      </table></div>
+      <div class="inline-form">{{ ui.render_form(forms.decoration, action=url_for('events.add_decoration', id=booking.id), submit_label="Add design", compact=True) }}</div>
+    </div>
+  </div>
+
+  {# ------------------------------------------------------------ right column #}
+  <div class="col-xl-4">
+    <div class="card-soft mb-3" id="staff">
+      <div class="card-header"><h2><i class="bi bi-person-badge me-1"></i>Staff ({{ booking.assignments|length }})</h2></div>
+      <ul class="list-clean">
+        {% for a in booking.assignments %}
+          <li><div><a href="{{ url_for('staff.detail', id=a.staff.id) }}" class="fw-semibold">{{ a.staff.name }}</a>
+                <small class="d-block text-muted">{{ a.duty }} · {{ a.shift_start|time }}–{{ a.shift_end|time }}</small></div>
+              {{ ui.row_actions(edit_url=url_for('events.edit_assignment', id=booking.id, child_id=a.id), delete_url=url_for('events.delete_assignment', id=booking.id, child_id=a.id)) }}</li>
+        {% else %}<li class="text-muted small">No staff assigned.</li>{% endfor %}
+      </ul>
+      <div class="inline-form">{{ ui.render_form(forms.assignment, action=url_for('events.add_assignment', id=booking.id), submit_label="Assign", col="col-6", compact=True) }}</div>
+    </div>
+
+    <div class="card-soft mb-3">
+      <div class="card-header"><h2><i class="bi bi-receipt me-1"></i>Invoices</h2></div>
+      <ul class="list-clean">
+        {% for invoice in booking.invoices %}
+          <li><div><a href="{{ url_for('billing.detail', id=invoice.id) }}" class="fw-semibold">{{ invoice.number }}</a>
+                <small class="d-block text-muted">Total {{ invoice.total|money }} · balance {{ invoice.balance|money }}</small></div>{{ ui.badge(invoice.status) }}</li>
+        {% else %}<li class="text-muted small">Not invoiced yet.</li>{% endfor %}
+      </ul>
+    </div>
+
+    <div class="card-soft mb-3">
+      <div class="card-header"><h2><i class="bi bi-check2-square me-1"></i>Tasks</h2><a href="{{ url_for('tasks.create', booking_id=booking.id) }}" class="small">Add</a></div>
+      <ul class="list-clean">
+        {% for task in booking.tasks %}
+          <li><a href="{{ url_for('tasks.detail', id=task.id) }}">{{ task.title }}</a>{{ ui.badge(task.status) }}</li>
+        {% else %}<li class="text-muted small">No tasks.</li>{% endfor %}
+      </ul>
+    </div>
+
+    <div class="card-soft">
+      <div class="card-header"><h2><i class="bi bi-truck me-1"></i>Transport & expenses</h2></div>
+      <ul class="list-clean">
+        {% for trip in booking.transport_trips %}
+          <li><span>{{ trip.trip_date|date }} · {{ trip.origin }} → {{ trip.destination }}</span>{{ ui.badge(trip.status) }}</li>
+        {% endfor %}
+        {% for expense in booking.expenses %}
+          <li><a href="{{ url_for('expenses.detail', id=expense.id) }}">{{ expense.description }}</a><span class="amount small">{{ expense.amount|money }}</span></li>
+        {% endfor %}
+        {% if not booking.transport_trips and not booking.expenses %}<li class="text-muted small">None recorded.</li>{% endif %}
+      </ul>
+      <div class="p-3 d-flex gap-2">
+        <a href="{{ url_for('transport.create', booking_id=booking.id) }}" class="btn btn-sm btn-light">Plan trip</a>
+        <a href="{{ url_for('expenses.create', booking_id=booking.id) }}" class="btn btn-sm btn-light">Add expense</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

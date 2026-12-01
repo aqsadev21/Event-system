@@ -1,0 +1,24 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Transport{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Transport & Delivery", "Dispatch, delivery and return trips.", crumbs=[("Transport", None)]) %}
+  <a href="{{ url_for('transport.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Plan Dispatch</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Trip</th><th>Date</th><th>Route</th><th>Vehicle</th><th>Driver</th><th>Event</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for trip in pagination.items %}
+        <tr><td class="fw-semibold">TR-{{ '%03d'|format(trip.id) }}</td><td>{{ trip.trip_date|date }}</td><td>{{ trip.origin }} → {{ trip.destination }}</td>
+            <td>{{ trip.vehicle }}</td><td>{{ trip.driver.name if trip.driver else "—" }}</td>
+            <td>{% if trip.booking %}<a href="{{ url_for('events.detail', id=trip.booking.id) }}">{{ trip.booking.reference }}</a>{% else %}—{% endif %}</td>
+            <td>{{ ui.badge(trip.status) }}</td>
+            <td>{{ ui.row_actions(edit_url=url_for('transport.edit', id=trip.id), delete_url=url_for('transport.delete', id=trip.id)) }}</td></tr>
+      {% else %}{{ ui.empty_row(8) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "trips") }}
+</div>
+{% endblock %}

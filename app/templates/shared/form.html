@@ -1,0 +1,18 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{# One template renders EVERY create/edit form in the app — no duplicated form markup. #}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+{{ ui.page_header(title, subtitle, crumbs=[(title, None)]) }}
+<div class="card card-soft form-card">
+  <div class="card-body p-4">
+    {% block form_intro %}{% endblock %}  {# child templates (e.g. customers/create.html) can add text here #}
+    {% if form.errors %}
+      <div class="alert alert-danger py-2"><i class="bi bi-exclamation-octagon me-2"></i>Please correct the highlighted fields.</div>
+    {% endif %}
+    {{ ui.render_form(form, cancel_url=cancel_url) }}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Catering Menus{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Catering Menus", "Menus, dishes and per-head pricing used for catering orders.", crumbs=[("Menus", None)]) %}
+  <a href="{{ url_for('menus.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Build Menu</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Menu</th><th>Cuisine</th><th>Dishes</th><th class="text-end">Per head</th><th>Orders</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for menu in pagination.items %}
+        <tr>
+          <td><a class="record-link" href="{{ url_for('menus.detail', id=menu.id) }}">{{ menu.name }}</a></td>
+          <td>{{ menu.cuisine }}</td><td>{{ menu.items|length }}</td><td class="text-end amount">{{ menu.price_per_head|money }}</td>
+          <td>{{ menu.catering_orders|length }}</td><td>{{ ui.badge("Active" if menu.is_active else "Inactive") }}</td>
+          <td>{{ ui.row_actions(url_for('menus.detail', id=menu.id), url_for('menus.edit', id=menu.id), url_for('menus.delete', id=menu.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(7) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "menus") }}
+</div>
+{% endblock %}

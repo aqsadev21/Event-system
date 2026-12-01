@@ -1,0 +1,46 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ vendor.name }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header(vendor.name, vendor.city, crumbs=[("Vendors", url_for('vendors.index')), (vendor.name, None)]) %}
+  <a href="{{ url_for('purchasing.order_create') }}" class="btn btn-light"><i class="bi bi-cart-plus me-1"></i>New Purchase Order</a>
+  <a href="{{ url_for('vendors.edit', id=vendor.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('vendors.delete', id=vendor.id)) }}
+{% endcall %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-soft mb-3">
+      <div class="card-header"><h2>Details</h2>{{ ui.badge("Active" if vendor.is_active else "Inactive") }}</div>
+      <div class="card-body">{{ ui.details([("Contact person", vendor.contact_person), ("Phone", vendor.phone), ("Email", vendor.email),
+                                            ("City", vendor.city), ("Address", vendor.address), ("Outstanding bills", vendor.outstanding|money)]) }}</div>
+    </div>
+    <div class="card-soft table-card">
+      <div class="card-header"><h2>Purchase orders & bills</h2></div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>PO</th><th>Date</th><th class="text-end">Total</th><th>Status</th><th>Bills</th></tr></thead>
+        <tbody>
+          {% for po in vendor.purchase_orders %}
+            <tr><td><a class="record-link" href="{{ url_for('purchasing.order_detail', id=po.id) }}">{{ po.reference }}</a></td><td>{{ po.order_date|date }}</td>
+                <td class="text-end amount">{{ po.total|money }}</td><td>{{ ui.badge(po.status) }}</td>
+                <td class="small">{% for bill in po.bills %}{{ bill.bill_number }} ({{ bill.status }}){{ ", " if not loop.last }}{% else %}—{% endfor %}</td></tr>
+          {% else %}{{ ui.empty_row(5, "No purchase orders.") }}{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-soft">
+      <div class="card-header"><h2>Services supplied</h2></div>
+      <ul class="list-clean">
+        {% for link in vendor.services %}
+          <li><div><a href="{{ url_for('services.detail', id=link.service.id) }}">{{ link.service.name }}</a>
+                <small class="d-block text-muted">Vendor rate {{ link.rate|money }} · we charge {{ link.service.unit_price|money }}</small></div>
+              {{ ui.row_actions(edit_url=url_for('vendors.edit_service', id=vendor.id, link_id=link.id), delete_url=url_for('vendors.delete_service', id=vendor.id, link_id=link.id)) }}</li>
+        {% else %}<li class="text-muted small">No services linked.</li>{% endfor %}
+      </ul>
+      <div class="inline-form">{{ ui.render_form(service_form, action=url_for('vendors.add_service', id=vendor.id), submit_label="Link service", compact=True) }}</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

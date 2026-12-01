@@ -1,0 +1,36 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Events & Bookings{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Events & Bookings", "Plan and operate every event.", crumbs=[("Events", None)]) %}
+  <a href="{{ url_for('reports.export_bookings') }}" class="btn btn-light"><i class="bi bi-download me-1"></i>Export CSV</a>
+  <a href="{{ url_for('events.calendar') }}" class="btn btn-light"><i class="bi bi-calendar3 me-1"></i>Calendar</a>
+  <a href="{{ url_for('events.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>New Booking</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" class="form-control search-input" placeholder="Search reference, title or customer…">
+    {{ ui.select_filter("status", statuses, status, "All Status") }}
+    {{ ui.select_filter("when", [("upcoming", "Upcoming"), ("past", "Past")], when, "Any date") }}
+    <button class="btn btn-light"><i class="bi bi-search"></i></button>
+    {% if q or status or when %}<a href="{{ url_for('events.index') }}" class="btn btn-link">Clear</a>{% endif %}
+  </form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Ref</th><th>Event</th><th>Customer</th><th>Date & time</th><th>Venue</th><th>Guests</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for booking in pagination.items %}
+        <tr>
+          <td><a class="record-link" href="{{ url_for('events.detail', id=booking.id) }}">{{ booking.reference }}</a></td>
+          <td>{{ booking.title }}<small class="d-block text-muted">{{ booking.event_type.name }}</small></td>
+          <td>{{ booking.customer.name }}</td>
+          <td class="text-nowrap">{{ booking.event_date|date }}<small class="d-block text-muted">{{ booking.start_time|time }} – {{ booking.end_time|time }}</small></td>
+          <td>{{ booking.venue.name }}</td><td>{{ booking.guest_count }}</td><td>{{ ui.badge(booking.status) }}</td>
+          <td>{{ ui.row_actions(url_for('events.detail', id=booking.id), url_for('events.edit', id=booking.id), url_for('events.delete', id=booking.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(8, "No bookings found.") }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "bookings") }}
+</div>
+{% endblock %}

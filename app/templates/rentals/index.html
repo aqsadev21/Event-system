@@ -1,0 +1,28 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Rental Orders{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Rental Orders", "Reserve → dispatch → return → settle deposit.", crumbs=[("Rentals", None)]) %}
+  <a href="{{ url_for('rentals.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>New Rental Order</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">{{ ui.select_filter("status", statuses, status, "All Status") }}</form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Order</th><th>Customer</th><th>Period</th><th>Items</th><th class="text-end">Rental value</th><th class="text-end">Deposit</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for order in pagination.items %}
+        <tr>
+          <td><a class="record-link" href="{{ url_for('rentals.detail', id=order.id) }}">{{ order.reference }}</a></td>
+          <td>{{ order.customer.name }}</td>
+          <td class="text-nowrap">{{ order.start_date|date('%d %b') }} – {{ order.end_date|date }}<small class="d-block text-muted">{{ order.days }} day(s)</small></td>
+          <td class="small">{% for line in order.items %}{{ line.quantity }} × {{ line.item.name }}{{ "," if not loop.last }} {% else %}—{% endfor %}</td>
+          <td class="text-end amount">{{ order.total|money }}</td><td class="text-end amount">{{ order.deposit|money }}</td><td>{{ ui.badge(order.status) }}</td>
+          <td>{{ ui.row_actions(url_for('rentals.detail', id=order.id), url_for('rentals.edit', id=order.id), url_for('rentals.delete', id=order.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(8) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "rental orders") }}
+</div>
+{% endblock %}

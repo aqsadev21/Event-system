@@ -1,0 +1,26 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Cash Closing{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Cash & Daily Closing", "Drawer reconciliation: opening + cash received − cash paid out = expected.", crumbs=[("Billing", url_for('billing.index')), ("Cash closing", None)]) %}
+  <a href="{{ url_for('billing.closing_create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Close a Day</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Date</th><th>Branch</th><th class="text-end">Opening</th><th class="text-end">Cash in</th><th class="text-end">Cash out</th>
+               <th class="text-end">Expected</th><th class="text-end">Counted</th><th class="text-end">Difference</th><th>Closed by</th><th></th></tr></thead>
+    <tbody>
+      {% for c in pagination.items %}
+        <tr><td>{{ c.closing_date|date }}</td><td>{{ c.branch.name }}</td><td class="text-end amount">{{ c.opening_balance|money }}</td>
+            <td class="text-end amount text-success">{{ c.cash_in|money }}</td><td class="text-end amount text-danger">{{ c.cash_out|money }}</td>
+            <td class="text-end amount">{{ c.expected_amount|money }}</td><td class="text-end amount">{{ c.counted_amount|money }}</td>
+            <td class="text-end amount fw-semibold {{ 'text-success' if c.difference == 0 else 'text-danger' }}">{{ c.difference|money }}</td>
+            <td>{{ c.closed_by.name if c.closed_by else "—" }}</td>
+            <td>{{ ui.row_actions(edit_url=url_for('billing.closing_edit', id=c.id), delete_url=url_for('billing.closing_delete', id=c.id)) }}</td></tr>
+      {% else %}{{ ui.empty_row(10, "No days closed yet.") }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "closings") }}
+</div>
+{% endblock %}

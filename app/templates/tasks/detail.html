@@ -1,0 +1,21 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ task.title }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header(task.title, "Created " ~ task.created_at|date, crumbs=[("Tasks", url_for('tasks.index')), ("Task #" ~ task.id, None)]) %}
+  {{ ui.post_button(url_for('tasks.complete', id=task.id), "Reopen" if task.status == "Done" else "Mark done", "check2-circle", "success") }}
+  <a href="{{ url_for('tasks.edit', id=task.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('tasks.delete', id=task.id)) }}
+{% endcall %}
+<div class="card-soft" style="max-width: 820px">
+  <div class="card-header"><h2>Task details</h2>{{ ui.badge(task.status) }}</div>
+  <div class="card-body">
+    {{ ui.details([("Priority", task.priority), ("Due date", task.due_date|date), ("Assigned to", task.assignee.name if task.assignee),
+                   ("Event", task.booking.reference ~ " · " ~ task.booking.title if task.booking), ("Description", task.description)]) }}
+    {% if task.due_date < today and task.status != "Done" %}
+      <div class="alert alert-danger mt-3 mb-0 py-2"><i class="bi bi-exclamation-triangle me-1"></i>This task is overdue by {{ (today - task.due_date).days }} day(s).</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ item.name }}{% endblock %}
+
+{% block content %}
+{% call ui.page_header(item.name, item.sku ~ " · " ~ item.category.name, crumbs=[("Inventory", url_for('inventory.index')), (item.name, None)]) %}
+  <a href="{{ url_for('purchasing.request_create', item_id=item.id) }}" class="btn btn-light"><i class="bi bi-cart-plus me-1"></i>Request Purchase</a>
+  <a href="{{ url_for('inventory.edit', id=item.id) }}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Edit</a>
+  {{ ui.delete_button(url_for('inventory.delete', id=item.id)) }}
+{% endcall %}
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card-soft mb-3">
+      <div class="card-body text-center py-4">
+        <div class="stat-label">Quantity on hand</div>
+        <div class="display-6 fw-bold {{ 'text-danger' if item.is_low_stock else '' }}">{{ item.quantity_on_hand }} <small class="fs-6 text-muted">{{ item.unit }}</small></div>
+        <div class="small text-muted">Reorder level {{ item.reorder_level }}{% if item.is_low_stock %} · <span class="text-danger fw-semibold">reorder now</span>{% endif %}</div>
+      </div>
+    </div>
+    <div class="card-soft">
+      <div class="card-header"><h2>Details</h2></div>
+      <div class="card-body">{{ ui.details([("Unit cost", item.unit_cost|money), ("Stock value", item.stock_value|money),
+                                            ("Rentable", "Yes — " ~ item.rental_rate|money ~ "/day" if item.is_rentable else "No"),
+                                            ("Category", item.category.name)]) }}</div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card-soft table-card">
+      <div class="card-header"><h2>Stock movements</h2></div>
+      <div class="inline-form border-top-0 border-bottom">
+        <form method="post" action="{{ url_for('inventory.create_movement') }}" novalidate class="row g-2 align-items-end">
+          {{ movement_form.hidden_tag() }}
+          <input type="hidden" name="item_id" value="{{ item.id }}">
+          <input type="hidden" name="booking_id" value="0">
+          <input type="hidden" name="next" value="{{ url_for('inventory.detail', id=item.id) }}">
+          <div class="col-md-4">{{ movement_form.movement_type.label(class="form-label") }}{{ movement_form.movement_type(class="form-select") }}</div>
+          <div class="col-md-2">{{ movement_form.quantity.label(class="form-label") }}{{ movement_form.quantity(class="form-control", min=1) }}</div>
+          <div class="col-md-4">{{ movement_form.reference.label(class="form-label") }}{{ movement_form.reference(class="form-control") }}</div>
+          <div class="col-md-2"><button class="btn btn-primary w-100">Record</button></div>
+        </form>
+      </div>
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Date</th><th>Type</th><th class="text-end">Qty</th><th>Reference</th><th>Event</th><th>By</th></tr></thead>
+        <tbody>
+          {% for m in item.movements %}
+            <tr><td class="text-nowrap">{{ m.created_at|date('%d %b %Y %H:%M') }}</td><td>{{ ui.badge(m.movement_type) }}</td>
+                <td class="text-end fw-semibold {{ 'text-success' if m.signed_quantity > 0 else 'text-danger' }}">{{ '%+d'|format(m.signed_quantity) }}</td>
+                <td>{{ m.reference or "—" }}</td><td>{{ m.booking.reference if m.booking else "—" }}</td><td>{{ m.user.name if m.user else "—" }}</td></tr>
+          {% else %}{{ ui.empty_row(6, "No movements yet.") }}{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

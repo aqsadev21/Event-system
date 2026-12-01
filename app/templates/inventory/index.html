@@ -1,0 +1,36 @@
+{% extends "layouts/app.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Inventory{% endblock %}
+
+{% block content %}
+{% call ui.page_header("Inventory Management", "Manage your inventory items and stock.", crumbs=[("Inventory", None)]) %}
+  <a href="{{ url_for('inventory.movements') }}" class="btn btn-light"><i class="bi bi-arrow-down-up me-1"></i>Stock Movements</a>
+  <a href="{{ url_for('inventory.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add Item</a>
+{% endcall %}
+<div class="card-soft table-card">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" class="form-control search-input" placeholder="Search items or SKU…">
+    {{ ui.select_filter("category_id", category_options, category_id or "", "All Categories") }}
+    {{ ui.select_filter("stock", [("in", "In Stock"), ("low", "Low Stock")], stock, "Any stock level") }}
+    <button class="btn btn-light"><i class="bi bi-search"></i></button>
+  </form>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>SKU</th><th>Item name</th><th>Category</th><th class="text-end">Stock</th><th class="text-end">Unit cost</th><th>Rentable</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <tbody>
+      {% for item in pagination.items %}
+        <tr>
+          <td class="text-muted small">{{ item.sku }}</td>
+          <td><a class="record-link" href="{{ url_for('inventory.detail', id=item.id) }}">{{ item.name }}</a></td>
+          <td>{{ item.category.name }}</td>
+          <td class="text-end">{{ item.quantity_on_hand }} {{ item.unit }}</td>
+          <td class="text-end amount">{{ item.unit_cost|money }}</td>
+          <td>{{ (item.rental_rate|money ~ "/day") if item.is_rentable else "—" }}</td>
+          <td>{% if item.is_low_stock %}<span class="status-pill text-bg-danger">Low Stock</span>{% else %}<span class="status-pill text-bg-success">In Stock</span>{% endif %}</td>
+          <td>{{ ui.row_actions(url_for('inventory.detail', id=item.id), url_for('inventory.edit', id=item.id), url_for('inventory.delete', id=item.id)) }}</td>
+        </tr>
+      {% else %}{{ ui.empty_row(8) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {{ ui.pagination_bar(pagination, "items") }}
+</div>
+{% endblock %}
